@@ -16,6 +16,7 @@ local Economy = require(ReplicatedStorage.Shared.Util.Economy)
 local CreatureBuilder = require(ReplicatedStorage.Shared.Builders.CreatureBuilder)
 local DataService = require(script.Parent.DataService)
 local BaseService = require(script.Parent.BaseService)
+local BonusService = require(script.Parent.BonusService)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
 
 local StandService = {}
@@ -25,6 +26,18 @@ local limiter = RateLimiter.new(6)
 local lastCollect: { [Player]: number } = {}
 -- ostatnia baza gracza (BaseService zwalnia bazę przed nami przy wyjściu)
 local lastBase: { [Player]: Model } = {}
+-- słuchacze: zmiana stojaków i nowe odkrycia (ProgressService)
+local changedListeners: { (player: Player) -> () } = {}
+local discoverListeners: { (player: Player, entry: Types.CreatureEntry, newCreature: boolean) -> () } = {}
+
+function StandService.onStandsChanged(fn: (player: Player) -> ())
+	table.insert(changedListeners, fn)
+end
+
+-- newCreature = pierwszy raz ten stworek; false = tylko nowa mutacja
+function StandService.onDiscover(fn: (player: Player, entry: Types.CreatureEntry, newCreature: boolean) -> ())
+	table.insert(discoverListeners, fn)
+end
 
 local function standModel(base: Model, index: number): Model?
 	local folder = base:FindFirstChild("Stands")
@@ -107,7 +120,11 @@ local function refresh(player: Player)
 			clearCreature(stand)
 		end
 	end
+	for _, fn in changedListeners do
+		task.spawn(fn, player)
+	end
 end
+StandService.refresh = refresh
 
 -- Czyści bazę po wyjściu gracza (zablokowane stojaki wyglądają na wolne).
 local function clearBase(base: Model)
@@ -151,9 +168,16 @@ function StandService.give(player: Player, entry: Types.CreatureEntry): (string?
 	local uid = DataService.newUid(profile)
 	profile.Inventory[uid] = entry
 	-- indeks odkryć (zostaje na zawsze, także po rebirthie)
+	local newCreature = profile.Index[entry.Id] == nil
 	local found = profile.Index[entry.Id] or {}
+	local newMutation = not found[entry.Mutation]
 	found[entry.Mutation] = true
 	profile.Index[entry.Id] = found
+	if newCreature or newMutation then
+		for _, fn in discoverListeners do
+			task.spawn(fn, player, entry, newCreature)
+		end
+	end
 	local index = firstFree(profile)
 	if index then
 		profile.Stands[tostring(index)] = uid
@@ -270,8 +294,8 @@ local function collect(player: Player)
 	Remotes.event("Notify"):FireClient(player, "+$" .. Format.short(amount))
 end
 
--- Zarobek na sekundę ze wszystkich odblokowanych stojaków.
-function StandService.incomeOf(profile: DataService.Profile): number
+-- Zarobek na sekundę ze wszystkich odblokowanych stojaków (z mnożnikami gracza).
+function StandService.incomeOf(player: Player, profile: DataService.Profile): number
 	local income = 0
 	for key, uid in profile.Stands do
 		local entry = profile.Inventory[uid]
@@ -279,7 +303,7 @@ function StandService.incomeOf(profile: DataService.Profile): number
 			income += CreatureMath.earn(entry)
 		end
 	end
-	return income
+	return income * BonusService.cashMult(player)
 end
 
 local function onBuyStand(player: Player)
@@ -313,7 +337,7 @@ local function onLoaded(player: Player, profile: DataService.Profile, offlineSec
 	local O = Config.Offline
 	if offlineSeconds >= O.MinSeconds then
 		local seconds = math.min(offlineSeconds, O.MaxSeconds)
-		local amount = math.floor(StandService.incomeOf(profile) * O.Rate * seconds)
+		local amount = math.floor(StandService.incomeOf(player, profile) * O.Rate * seconds)
 		if amount > 0 then
 			DataService.addCash(player, amount)
 			Remotes.event("OfflineEarnings"):FireClient(player, amount, seconds)
@@ -328,7 +352,7 @@ local function tick()
 		if not profile or not base then
 			continue
 		end
-		local income = StandService.incomeOf(profile)
+		local income = StandService.incomeOf(player, profile)
 		profile.Uncollected += income * S.TickInterval
 		player:SetAttribute("Income", income)
 		updateCollectLabel(base.Model, profile.Uncollected)

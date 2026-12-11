@@ -266,6 +266,9 @@ function PullMeter.setMode(mode: string?, rival: string?)
 	elseif mode == "Helped" then
 		modeLabel.Text = string.format(Strings.HelpedBy, rival or "?")
 		modeLabel.TextColor3 = Theme.Colors.Blue
+	elseif mode == "Mega" then
+		modeLabel.Text = Strings.EventNames.Mega
+		modeLabel.TextColor3 = Theme.Colors.Yellow
 	else
 		modeLabel.Text = ""
 	end

@@ -20,7 +20,7 @@ Theme.Colors = {
 export type Props = { [string]: any }
 
 -- Tworzy instancję z właściwościami i dziećmi: Theme.new("Frame", {Size = ...}, {child1, child2})
-function Theme.new(className: string, props: Props?, children: { Instance }?): any
+function Theme.new(className: string, props: Props?, children: { any }?): any
 	local inst = Instance.new(className :: any)
 	if props then
 		for k, v in props do

@@ -19,6 +19,8 @@ local RELIABLE = {
 	"EquipGauntlet",
 	"BuyStand",
 	"Train",
+	"ClaimDaily",
+	"Rebirth",
 	-- serwer -> klient
 	"PullEnded",
 	"OrbCracked",
@@ -26,6 +28,7 @@ local RELIABLE = {
 	"Reveal",
 	"DataChanged",
 	"OfflineEarnings",
+	"DailyClaimed",
 }
 
 -- częste pakiety, które mogą zginąć (nowszy i tak zaraz przyjdzie)

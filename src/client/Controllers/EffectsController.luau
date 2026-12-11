@@ -13,6 +13,7 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local Gauntlets = require(ReplicatedStorage.Shared.Data.Gauntlets)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Parts = require(ReplicatedStorage.Shared.Builders.Parts)
+local Progression = require(ReplicatedStorage.Shared.Util.Progression)
 local BodyController = require(script.Parent.BodyController)
 local PullController = require(script.Parent.PullController)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -52,13 +53,40 @@ local function getOrigin(userId: number): Attachment?
 	return nil
 end
 
-local function makeBeam(origin: Attachment, target: Attachment, gloveId: string): BeamFx
+-- Kto ciągnie to ciało (1–2 graczy, przy Mega-Planecie cały serwer).
+local function pullersOf(data: Configuration): { number }
+	local state = data:GetAttribute("State")
+	local ids: { number } = {}
+	if state == "Pulling" then
+		for _, attr in { "PullerId", "Puller2Id" } do
+			local id = (data:GetAttribute(attr) :: number?) or 0
+			if id ~= 0 then
+				table.insert(ids, id)
+			end
+		end
+	elseif state == "Mega" then
+		local list = (data:GetAttribute("Pullers") :: string?) or ""
+		for _, part in string.split(list, ",") do
+			local id = tonumber(part)
+			if id then
+				table.insert(ids, id)
+			end
+		end
+	end
+	return ids
+end
+
+local function makeBeam(origin: Attachment, target: Attachment, gloveId: string, rebirths: number): BeamFx
 	local def = Gauntlets[gloveId] or Gauntlets.Starter
+	-- każdy rebirth daje nowy kolor wiązki (mityczna rękawica zostaje przy swoim)
+	local color2 = if gloveId ~= "Gravity"
+		then Progression.rebirthBeamColor(rebirths) or def.BeamColor2
+		else def.BeamColor2
 	local outer = Instance.new("Beam")
 	outer.Name = "PullBeamOuter"
 	outer.Attachment0 = origin
 	outer.Attachment1 = target
-	outer.Color = ColorSequence.new(def.BeamColor2, def.BeamColor)
+	outer.Color = ColorSequence.new(color2, def.BeamColor)
 	outer.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.2),
 		NumberSequenceKeypoint.new(0.5, 0.45),
@@ -93,7 +121,7 @@ local function makeBeam(origin: Attachment, target: Attachment, gloveId: string)
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = "HandSparkles"
 	emitter.Texture = SPARKLE
-	emitter.Color = ColorSequence.new(def.BeamColor, def.BeamColor2)
+	emitter.Color = ColorSequence.new(def.BeamColor, color2)
 	emitter.LightEmission = 1
 	emitter.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.6),
@@ -125,14 +153,9 @@ local function updateBeams()
 	local clock = os.clock()
 	local seen: { [string]: boolean } = {}
 	for id, v in BodyController.all() do
-		local state = v.Data:GetAttribute("State")
-		if state == "Pulling" then
+		do
 			-- wiązka od każdego ciągnącego (właściciel i ewentualnie drugi gracz)
-			for _, attr in { "PullerId", "Puller2Id" } do
-				local pullerId = (v.Data:GetAttribute(attr) :: number?) or 0
-				if pullerId == 0 then
-					continue
-				end
+			for _, pullerId in pullersOf(v.Data) do
 				local key = id .. ":" .. pullerId
 				local origin = getOrigin(pullerId)
 				local core = v.Model.PrimaryPart
@@ -147,7 +170,8 @@ local function updateBeams()
 					if not fx then
 						local puller = Players:GetPlayerByUserId(pullerId)
 						local gloveId = puller and puller:GetAttribute("Gauntlet") :: string? or "Starter"
-						fx = makeBeam(origin, target, gloveId or "Starter")
+						local rebirths = puller and puller:GetAttribute("Rebirths") :: number? or 0
+						fx = makeBeam(origin, target, gloveId or "Starter", rebirths or 0)
 						beams[key] = fx
 					end
 					-- "żywa" wiązka: faluje
@@ -207,9 +231,9 @@ end
 local function updateArms()
 	local wanted: { [Model]: Attachment } = {}
 	for _, v in BodyController.all() do
-		if v.Data:GetAttribute("State") == "Pulling" then
-			for _, attr in { "PullerId", "Puller2Id" } do
-				local puller = Players:GetPlayerByUserId((v.Data:GetAttribute(attr) :: number?) or 0)
+		do
+			for _, pullerId in pullersOf(v.Data) do
+				local puller = Players:GetPlayerByUserId(pullerId)
 				local character = puller and puller.Character
 				local core = v.Model.PrimaryPart
 				local target = core and core:FindFirstChild("BeamTarget") :: Attachment?
@@ -488,6 +512,16 @@ function EffectsController.init()
 	PullController.onEnded(function(reason)
 		if reason == "Success" then
 			EffectsController.shake(0.25, 0.2)
+			-- mityczna rękawica: fala uderzeniowa wokół gracza
+			local character = localPlayer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and localPlayer:GetAttribute("Gauntlet") == "Gravity" then
+				local color = Gauntlets.Gravity.BeamColor2
+				task.delay(Config.Pull.LandTime, function()
+					shockwave(root.Position - Vector3.new(0, 2.5, 0), color, 40)
+					EffectsController.shake(0.5, 0.3)
+				end)
+			end
 		end
 	end)
 
@@ -497,9 +531,10 @@ function EffectsController.init()
 		end
 	end)
 	Remotes.event("OrbCracked").OnClientEvent:Connect(onOrbCracked)
-	Remotes.event("Notify").OnClientEvent:Connect(function(text: string)
+	Remotes.event("Notify").OnClientEvent:Connect(function(text: string, rarity: string?)
 		if typeof(text) == "string" then
-			Toast.show(text)
+			local color = if typeof(rarity) == "string" then Config.RarityColors[rarity] else nil
+			Toast.show(text, color)
 		end
 	end)
 end

@@ -247,12 +247,30 @@ local function update(_dt: number)
 					pos += Vector3.new(math.sin(clock * 47), math.sin(clock * 53), math.cos(clock * 41)) * 0.5
 				end
 			end
+		elseif state == "Mega" then
+			-- Mega-Planeta: wisi nad hubem, trzęsie się i maleje, gdy serwer ją ciągnie
+			local target = (data:GetAttribute("Progress") :: number?) or 0
+			v.Progress += (target - v.Progress) * 0.1
+			local pullers = (data:GetAttribute("Pullers") :: string?) or ""
+			local shake = if pullers ~= "" then 0.8 + v.Progress * 2 else 0
+			pos = BodyMotion.orbitPosition(data, t)
+				+ Vector3.new(math.sin(clock * 23), math.sin(clock * 29), math.cos(clock * 19)) * shake
+				- Vector3.new(0, v.Progress * 25, 0)
+			scale = 1 - 0.4 * v.Progress
 		elseif state == "Landing" then
 			local from = data:GetAttribute("LandFrom") :: Vector3
 			local to = data:GetAttribute("LandTo") :: Vector3
 			local t0 = data:GetAttribute("LandT0") :: number
 			local alpha = (t - t0) / Config.Pull.LandTime
 			pos = BodyMotion.landingPosition(from, to, alpha)
+			-- mityczna rękawica: ciało robi okrążenie wokół gracza przed lądowaniem
+			local puller = Players:GetPlayerByUserId((data:GetAttribute("PullerId") :: number?) or 0)
+			if puller and puller:GetAttribute("Gauntlet") == "Gravity" then
+				local a = math.clamp(alpha, 0, 1)
+				local ang = a * math.pi * 2
+				local r = math.sin(a * math.pi) * 14
+				pos += Vector3.new(math.cos(ang) * r, 0, math.sin(ang) * r)
+			end
 			local orbScale = Config.Orb.Size / v.Size
 			local shrinkFrom = Config.Pull.ShrinkAtEnd
 			scale = shrinkFrom + (orbScale - shrinkFrom) * math.clamp(alpha, 0, 1)

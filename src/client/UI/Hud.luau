@@ -15,6 +15,7 @@ local Theme = require(script.Parent.Theme)
 local Hud = {}
 
 local player = Players.LocalPlayer
+local sideRow: Frame
 
 -- Okrągła "moneta" z kodu (bez obrazków).
 local function coin(parent: Instance): Frame
@@ -242,6 +243,74 @@ function Hud.init(gui: ScreenGui, onCreatures: () -> (), onShop: () -> ())
 	end
 	player:GetAttributeChangedSignal("Shards"):Connect(onShards)
 	onShards()
+
+	-- rząd małych przycisków pod statystykami (Indeks, Skrzynka, Rebirth, ...)
+	sideRow = Theme.new("Frame", {
+		Name = "SideButtons",
+		Position = UDim2.fromScale(0.02, 2.95),
+		Size = UDim2.fromScale(1.2, 1.3),
+		BackgroundTransparency = 1,
+		Parent = left,
+	}, {
+		Theme.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0.03, 0),
+		}),
+	})
+end
+
+-- Mały kwadratowy przycisk w rzędzie pod statystykami. icon(frame) rysuje ikonkę z kształtów.
+-- Zwraca funkcję, która pokazuje/chowa czerwoną kropkę ("coś czeka").
+function Hud.sideButton(
+	text: string,
+	colorA: Color3,
+	colorB: Color3,
+	order: number,
+	icon: (Frame) -> (),
+	onClick: () -> ()
+): (boolean) -> ()
+	local b = Theme.new("TextButton", {
+		Name = text,
+		Size = UDim2.fromScale(1, 1),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		LayoutOrder = order,
+		Text = "",
+		Parent = sideRow,
+	}, {
+		Theme.corner(0.3),
+		Theme.stroke(2.5),
+		Theme.gradient(colorA, colorB, 135),
+	})
+	local holder = Theme.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.4),
+		Size = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Parent = b,
+	})
+	icon(holder)
+	Theme.label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.97),
+		Size = UDim2.fromScale(0.95, 0.27),
+		Text = text,
+		Parent = b,
+	})
+	local dot = Theme.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.9, 0.1),
+		Size = UDim2.fromScale(0.28, 0.28),
+		BackgroundColor3 = Theme.Colors.Red,
+		Visible = false,
+		ZIndex = 3,
+		Parent = b,
+	}, { Theme.corner(0.5), Theme.stroke(2) })
+	b.Activated:Connect(onClick)
+	return function(on: boolean)
+		dot.Visible = on
+	end
 end
 
 -- Okienko "Witaj z powrotem" z kasą zarobioną offline.

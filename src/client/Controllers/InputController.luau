@@ -35,6 +35,9 @@ end
 -- Czy to ciało można teraz ciągnąć (po stronie klienta, serwer i tak sprawdzi).
 local function canPull(data: Configuration): boolean
 	local state = data:GetAttribute("State")
+	if state == "Mega" then
+		return true -- Mega-Planetę ciągnie cały serwer
+	end
 	if (data:GetAttribute("Zone") :: number) > myMaxZone() then
 		return false
 	end
@@ -142,6 +145,9 @@ local function autoTarget(): string?
 				local score = angle
 				if v.Data:GetAttribute("OwnerId") == localPlayer.UserId then
 					score -= 10 -- twoje mają pierwszeństwo
+				end
+				if v.Data:GetAttribute("Mega") then
+					score -= 30 -- Mega-Planeta najważniejsza
 				end
 				if score < bestScore then
 					bestScore = score

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -108,7 +109,8 @@ local function row(def: Types.GauntletDef, previousOwned: boolean)
 			Remotes.event("EquipGauntlet"):FireServer(def.Id)
 		end
 	elseif def.Price <= 0 then
-		text, color = Strings.EarnedInGame, Theme.Colors.PanelLight
+		local G = Config.GravityGauntlet
+		text, color = string.format(Strings.GravityNeeds, G.Rebirths), Theme.Colors.PanelLight
 	elseif not previousOwned then
 		text, color = "$" .. Format.short(def.Price), Theme.Colors.PanelLight
 	else

@@ -95,6 +95,10 @@ function DataService.sync(player: Player)
 		StandCount = profile.StandCount,
 		OwnedGauntlets = profile.OwnedGauntlets,
 		Index = profile.Index,
+		Constellations = profile.Constellations,
+		Rebirths = profile.Rebirths,
+		DailyStreak = profile.DailyStreak,
+		LastDailyClaim = profile.LastDailyClaim,
 	}
 	Remotes.event("DataChanged"):FireClient(player, snapshot)
 end
@@ -137,6 +141,22 @@ function DataService.publish(player: Player)
 	player:SetAttribute("Gauntlet", profile.Gauntlet)
 	player:SetAttribute("StandCount", profile.StandCount)
 	player:SetAttribute("Rebirths", profile.Rebirths)
+	player:SetAttribute("Shards", profile.Shards)
+	local lit = 0
+	for _, on in profile.Constellations do
+		if on then
+			lit += 1
+		end
+	end
+	player:SetAttribute("Constellations", lit)
+end
+
+function DataService.addShards(player: Player, amount: number)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	profile.Shards = math.max(0, profile.Shards + amount)
 	player:SetAttribute("Shards", profile.Shards)
 end
 

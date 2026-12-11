@@ -15,6 +15,7 @@ local InputController = require(script.Controllers.InputController)
 local EffectsController = require(script.Controllers.EffectsController)
 local CreatureController = require(script.Controllers.CreatureController)
 local BaseController = require(script.Controllers.BaseController)
+local ProgressController = require(script.Controllers.ProgressController)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -33,5 +34,6 @@ InputController.init(gui)
 EffectsController.init()
 CreatureController.init(gui)
 BaseController.init(gui)
+ProgressController.init(gui)
 
 print(`[Client] {Config.GAME_NAME} v{Config.VERSION}`)

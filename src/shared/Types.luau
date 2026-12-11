@@ -40,6 +40,10 @@ export type DataSnapshot = {
 	StandCount: number,
 	OwnedGauntlets: { [string]: boolean },
 	Index: { [string]: { [string]: boolean } },
+	Constellations: { [string]: boolean }?,
+	Rebirths: number?,
+	DailyStreak: number?,
+	LastDailyClaim: number?,
 }
 
 export type GauntletDef = {

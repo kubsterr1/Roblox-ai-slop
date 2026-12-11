@@ -206,12 +206,13 @@ Config.Creatures = {
 		{ Id = "Huge", Mult = 3, Scale = 2, Weight = 3 },
 	},
 	MutationChance = 0.05, -- szansa na jakąkolwiek mutację
+	EclipseWeight = 20, -- waga mutacji Eclipse w trakcie Zaćmienia
 	Mutations = {
 		{ Id = "Gold", Mult = 2, Weight = 50, Color = Color3.fromRGB(255, 205, 60) },
 		{ Id = "Ice", Mult = 1.5, Weight = 30, Color = Color3.fromRGB(160, 230, 255) },
 		{ Id = "Rainbow", Mult = 3, Weight = 15, Color = Color3.fromRGB(255, 120, 220) },
 		{ Id = "Glitch", Mult = 5, Weight = 5, Color = Color3.fromRGB(80, 255, 230) },
-		-- tylko w trakcie wydarzenia Zaćmienie (kamień 5)
+		-- tylko w trakcie wydarzenia Zaćmienie
 		{ Id = "Eclipse", Mult = 8, Weight = 0, Color = Color3.fromRGB(255, 140, 40) },
 	},
 }
@@ -272,6 +273,101 @@ Config.Coop = {
 	HelpShare = 0.5, -- pomocnik dodaje 50% swojej siły
 	HelperShardsBase = 2,
 	HelperShardsPerTier = 1,
+}
+
+-- Wydarzenia (kamień 5) ---------------------------------------------------------
+Config.Events = {
+	-- Deszcz planet: o każdej pełnej godzinie (czas serwera UTC) przez 5 minut
+	RainDuration = 5 * 60,
+	RainSpawnMult = 3, -- 3x częstsze spawny
+	RainPerPlayerBonus = 3, -- o tyle więcej "twoich" ciał naraz
+	-- Kosmiczna pogoda: losowo co ok. 20 min, trwa 3 min
+	WeatherEvery = 20 * 60,
+	WeatherJitter = 5 * 60, -- +- losowe przesunięcie
+	WeatherDuration = 3 * 60,
+	WeatherKinds = { "Eclipse", "GoldenRain", "Supernova" },
+	EclipseMutationMult = 2, -- 2x szansa na mutację (i możliwa mutacja Eclipse)
+	GoldenRainIntervalMult = 0.2, -- złote ciała 5x częściej
+	SupernovaCashMult = 1.25, -- +25% kasy
+}
+
+-- Mega-Planeta: co 15 min nad hubem, ciągnie cały serwer.
+Config.Mega = {
+	Every = 15 * 60,
+	FirstDelay = 4 * 60, -- pierwsza po starcie serwera
+	Lifetime = 120, -- tyle sekund na ściągnięcie (potem odlatuje)
+	Size = 95,
+	Height = 95, -- nad platformą
+	HitsPerPlayer = 22, -- ile trafień potrzeba na gracza na serwerze (wymagana siła rośnie z liczbą graczy)
+	MinPlayersFactor = 1,
+	StrengthBonus = 0.01, -- każdy punkt siły = +1% wkładu trafienia
+	MinHitsForReward = 3, -- żeby dostać nagrodę, trzeba trafić min. tyle razy
+	RewardChances = { Rare = 70, Epic = 24, Legendary = 5.5, Mythic = 0.5 }, -- min. Rare
+	MaxDistance = 260, -- skąd można ciągnąć (od środka mapy)
+}
+
+-- Długi postęp -------------------------------------------------------------------
+Config.Rebirth = {
+	PriceBase = 2500000, -- cena pierwszego rebirthu (kasa)
+	PriceGrowth = 4, -- każdy kolejny x4
+	CashBonus = 0.5, -- +50% kasy za każdy rebirth
+	LuckBonus = 0.05, -- +5% szczęścia za każdy rebirth
+	-- nowy kolor wiązki za każdy rebirth (powtarza się po końcu listy)
+	BeamColors = {
+		Color3.fromRGB(255, 120, 40),
+		Color3.fromRGB(255, 70, 160),
+		Color3.fromRGB(120, 255, 120),
+		Color3.fromRGB(80, 200, 255),
+		Color3.fromRGB(255, 240, 90),
+	},
+}
+
+Config.Constellations = {
+	Order = { "Cuties", "Space Farm", "Guardians", "Beasts", "Myths" },
+	CashBonus = 0.1, -- +10% kasy za każdy zapalony gwiazdozbiór (na stałe)
+	Colors = {
+		Cuties = Color3.fromRGB(255, 160, 220),
+		["Space Farm"] = Color3.fromRGB(120, 255, 150),
+		Guardians = Color3.fromRGB(110, 190, 255),
+		Beasts = Color3.fromRGB(255, 200, 60),
+		Myths = Color3.fromRGB(255, 80, 150),
+	} :: { [string]: Color3 },
+}
+
+-- Mityczna rękawica: zdobywana grą
+Config.GravityGauntlet = {
+	Rebirths = 3,
+	Constellation = "Myths",
+}
+
+-- Indeks: nagroda za nowe odkrycia
+Config.Index = {
+	NewCreatureCashSeconds = 120, -- nowy stworek = jego zarobek z 2 minut
+	NewCreatureMinCash = 50,
+	NewCreatureShards = 5,
+	NewMutationShards = 3,
+}
+
+-- Dzienna skrzynka: seria 7 dni, dzień 7 = gwarantowany Epic
+Config.Daily = {
+	-- kasa = max(Min, zarobek/s * Seconds); odłamki stałe
+	Rewards = {
+		{ Seconds = 300, Min = 100, Shards = 5 },
+		{ Seconds = 450, Min = 200, Shards = 5 },
+		{ Seconds = 600, Min = 400, Shards = 10 },
+		{ Seconds = 900, Min = 800, Shards = 10 },
+		{ Seconds = 1200, Min = 1500, Shards = 15 },
+		{ Seconds = 1800, Min = 3000, Shards = 20 },
+		{ Seconds = 1800, Min = 5000, Shards = 30, Creature = "Epic" },
+	},
+	DayLength = 86400, -- dzień liczony w UTC
+}
+
+Config.Leaderboard = {
+	StoreIncome = "TopIncome_v1",
+	StoreRebirths = "TopRebirths_v1",
+	Refresh = 120, -- co ile sekund odświeżać tablice w hubie
+	Size = 10,
 }
 
 return Config

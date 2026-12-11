@@ -16,6 +16,7 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local BaseService = require(script.Parent.BaseService)
 local DataService = require(script.Parent.DataService)
+local BonusService = require(script.Parent.BonusService)
 
 local SpawnService = {}
 
@@ -60,7 +61,7 @@ function SpawnService.spawnFor(player: Player, zoneIndex: number): Configuration
 	end
 	local zone = Config.Zones[zoneIndex]
 	local kind = Bodies[zone.Body]
-	local rarity = Roll.weighted(zone.Chances, Config.RarityOrder, rng, 1)
+	local rarity = Roll.weighted(zone.Chances, Config.RarityOrder, rng, BonusService.luck(player))
 
 	nextId += 1
 	local body = Instance.new("Configuration")
@@ -142,16 +143,56 @@ function SpawnService.spawnGolden(): Configuration?
 	return body
 end
 
-local function goldenExists(): boolean
+-- Mega-Planeta: gigantyczna planeta nad hubem, ciągnie ją cały serwer (EventService).
+function SpawnService.spawnMega(): Configuration
+	local M = Config.Mega
+	nextId += 1
+	local body = Instance.new("Configuration")
+	body.Name = "M" .. nextId
+	local t = now()
+	body:SetAttribute("Kind", "Planet")
+	body:SetAttribute("Zone", 1) -- każda rękawica sięga
+	body:SetAttribute("Rarity", "Legendary") -- tylko wygląd (złota poświata)
+	body:SetAttribute("Mega", true)
+	body:SetAttribute("Size", M.Size)
+	body:SetAttribute("ColorIndex", rng:NextInteger(1, #Bodies.Planet.Palette))
+	body:SetAttribute("Seed", rng:NextInteger(1, 2 ^ 30))
+	body:SetAttribute("Radius", 0)
+	body:SetAttribute("Height", M.Height)
+	body:SetAttribute("Angle0", 0)
+	body:SetAttribute("T0", t)
+	body:SetAttribute("AngSpeed", 0)
+	body:SetAttribute("BobPhase", 0)
+	body:SetAttribute("SpawnTime", t)
+	body:SetAttribute("Lifetime", M.Lifetime)
+	body:SetAttribute("SpawnedFor", 0)
+	body:SetAttribute("OwnerId", 0)
+	body:SetAttribute("OwnerUntil", 0)
+	body:SetAttribute("State", "Mega")
+	body:SetAttribute("PullerId", 0)
+	body:SetAttribute("Puller2Id", 0)
+	body:SetAttribute("Pullers", "")
+	body:SetAttribute("Progress", 0)
+	body.Parent = folder
+	return body
+end
+
+local function goldenCount(): number
+	local n = 0
 	for _, b in folder:GetChildren() do
 		if b:GetAttribute("Golden") then
-			return true
+			n += 1
 		end
 	end
-	return false
+	return n
 end
 
 local nextGolden = 0
+
+-- Złoty deszcz: pierwsze złote ciało za chwilę.
+function SpawnService.hurryGolden()
+	nextGolden = if nextGolden == 0 then now() + 5 else math.min(nextGolden, now() + 5)
+end
 
 local function tick()
 	local t = now()
@@ -167,14 +208,20 @@ local function tick()
 	if nextGolden == 0 then
 		nextGolden = t + Config.Golden.Interval * rng:NextNumber(0.5, 1)
 	elseif t >= nextGolden then
-		nextGolden = t + Config.Golden.Interval * rng:NextNumber(0.75, 1.25)
-		if #Players:GetPlayers() > 0 and not goldenExists() then
+		local mult = if BonusService.isActive("GoldenRain") then Config.Events.GoldenRainIntervalMult else 1
+		nextGolden = t + Config.Golden.Interval * mult * rng:NextNumber(0.75, 1.25)
+		local maxGolden = if BonusService.isActive("GoldenRain") then 3 else 1
+		if #Players:GetPlayers() > 0 and goldenCount() < maxGolden then
 			SpawnService.spawnGolden()
 		end
 	end
-	-- dorzuć nowe ciała graczom, którym brakuje
+	-- dorzuć nowe ciała graczom, którym brakuje (w deszczu planet więcej naraz)
+	local perPlayer = Config.Spawn.PerPlayer
+	if BonusService.isActive("Rain") then
+		perPlayer += Config.Events.RainPerPlayerBonus
+	end
 	for _, player in Players:GetPlayers() do
-		if BaseService.getBase(player) and countFor(player) < Config.Spawn.PerPlayer then
+		if BaseService.getBase(player) and countFor(player) < perPlayer then
 			local profile = DataService.get(player)
 			local glove = Gauntlets[if profile then profile.Gauntlet else "Starter"]
 			local maxZone = if glove then glove.MaxZone else 1
@@ -210,7 +257,7 @@ function SpawnService.start()
 	task.spawn(function()
 		while true do
 			tick()
-			task.wait(Config.Spawn.Interval)
+			task.wait(Config.Spawn.Interval / BonusService.spawnMult())
 		end
 	end)
 end

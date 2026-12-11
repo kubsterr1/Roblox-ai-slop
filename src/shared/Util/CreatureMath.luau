@@ -36,7 +36,7 @@ function CreatureMath.mutationColor(mutation: string): Color3?
 	return nil
 end
 
--- Zarobek na sekundę (bez mnożników gracza, te dojdą w kamieniu 3/5).
+-- Zarobek na sekundę (bez mnożników gracza: rebirth, gwiazdozbiory, wydarzenia, VIP).
 function CreatureMath.earn(entry: Types.CreatureEntry): number
 	local def = Creatures.ById[entry.Id]
 	local base = if def then CC.BaseEarn[def.Rarity] or 1 else 1
@@ -62,19 +62,25 @@ function CreatureMath.rollSize(rng: Random): string
 	return "Normal"
 end
 
+-- Szansa na jakąkolwiek mutację (0..1).
+function CreatureMath.mutationChance(luck: number, eclipse: boolean): number
+	local mult = if eclipse then Config.Events.EclipseMutationMult else 1
+	return math.min(1, CC.MutationChance * math.max(luck, 1) * mult)
+end
+
 -- luck >= 1 zwiększa szansę na mutację; eclipse = trwa wydarzenie Zaćmienie
 function CreatureMath.rollMutation(rng: Random, luck: number, eclipse: boolean): string
-	if rng:NextNumber() >= CC.MutationChance * math.max(luck, 1) then
+	if rng:NextNumber() >= CreatureMath.mutationChance(luck, eclipse) then
 		return ""
 	end
 	local total = 0
 	for _, m in CC.Mutations do
-		local w = if m.Id == "Eclipse" then (if eclipse then 20 else 0) else m.Weight
+		local w = if m.Id == "Eclipse" then (if eclipse then CC.EclipseWeight else 0) else m.Weight
 		total += w
 	end
 	local pick = rng:NextNumber() * total
 	for _, m in CC.Mutations do
-		local w = if m.Id == "Eclipse" then (if eclipse then 20 else 0) else m.Weight
+		local w = if m.Id == "Eclipse" then (if eclipse then CC.EclipseWeight else 0) else m.Weight
 		if pick < w then
 			return m.Id
 		end

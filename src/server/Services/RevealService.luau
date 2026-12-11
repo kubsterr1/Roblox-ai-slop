@@ -11,6 +11,7 @@ local BodyBuilder = require(ReplicatedStorage.Shared.Builders.BodyBuilder)
 local CreatureMath = require(ReplicatedStorage.Shared.Util.CreatureMath)
 local BaseService = require(script.Parent.BaseService)
 local StandService = require(script.Parent.StandService)
+local BonusService = require(script.Parent.BonusService)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
 
 type OrbState = {
@@ -80,15 +81,22 @@ local function onCrack(player: Player)
 		orbs[player] = nil
 		orb.Model:Destroy()
 		Remotes.event("OrbCracked"):FireAllClients(pos, orb.Rarity, player.UserId)
-		local entry = {
-			Id = CreatureMath.rollCreature(rng, orb.Rarity),
-			Size = CreatureMath.rollSize(rng),
-			Mutation = CreatureMath.rollMutation(rng, if orb.Golden then 3 else 1, false),
-		}
-		local uid, standIndex = StandService.give(player, entry)
-		if uid then
-			Remotes.event("Reveal"):FireClient(player, uid, entry, standIndex)
-		end
+		RevealService.giveCreature(player, orb.Rarity, if orb.Golden then 3 else 1)
+	end
+end
+
+-- Losuje stworka danej rzadkości (rozmiar, mutacja), daje graczowi i pokazuje ekran odkrycia.
+-- Używane przez kulę, Mega-Planetę i dzienną skrzynkę.
+function RevealService.giveCreature(player: Player, rarity: string, mutationLuck: number?)
+	local luck = (mutationLuck or 1) * BonusService.luck(player)
+	local entry = {
+		Id = CreatureMath.rollCreature(rng, rarity),
+		Size = CreatureMath.rollSize(rng),
+		Mutation = CreatureMath.rollMutation(rng, luck, BonusService.eclipse()),
+	}
+	local uid, standIndex = StandService.give(player, entry)
+	if uid then
+		Remotes.event("Reveal"):FireClient(player, uid, entry, standIndex)
 	end
 end
 

@@ -46,6 +46,14 @@ local function equip(player: Player, profile: DataService.Profile, id: string)
 	wear(player, id)
 end
 
+-- Zakłada rękawicę (np. po rebirthie albo po zdobyciu mitycznej).
+function ShopService.equip(player: Player, id: string)
+	local profile = DataService.get(player)
+	if profile and Gauntlets[id] then
+		equip(player, profile, id)
+	end
+end
+
 local function onBuy(player: Player, id: unknown)
 	if not shopLimiter:check(player) or typeof(id) ~= "string" then
 		return

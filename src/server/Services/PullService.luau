@@ -7,6 +7,8 @@
 -- * znajomy  -> POMOC: jego trafienia dodają 50% jego siły do wspólnego postępu,
 -- * ktoś inny -> POJEDYNEK: wspólna lina, twoje trafienie przesuwa ją do ciebie.
 --   W pojedynku liczy się tylko siła z treningu (bez rękawicy i płatnych bonusów).
+-- Mega-Planeta: ciągnie ją cały serwer naraz. Każdy gra w swoją mini-grę, a trafienia
+-- dodają się do wspólnego postępu. Kto trafił min. kilka razy, dostaje stworka (min. Rare).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +26,8 @@ local DataService = require(script.Parent.DataService)
 local BaseService = require(script.Parent.BaseService)
 local SpawnService = require(script.Parent.SpawnService)
 local RevealService = require(script.Parent.RevealService)
+local BonusService = require(script.Parent.BonusService)
+local Roll = require(ReplicatedStorage.Shared.Util.Roll)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
 
 type Active = {
@@ -33,7 +37,7 @@ type Active = {
 	Seq: number,
 	SendTimer: number,
 	LastTap: number,
-	Mode: string?, -- nil | "Duel" | "Help"
+	Mode: string?, -- nil | "Duel" | "Help" | "Mega"
 	Partner: Player?, -- drugi gracz na tym ciele
 	Lead: boolean, -- true = ciało należy do tego gracza (pierwszy ciągnący)
 }
@@ -46,6 +50,11 @@ local landing: { [Player]: boolean } = {}
 local lastRequest: { [Player]: number } = {}
 local inputLimiter = RateLimiter.new(P.InputMaxPerSecond)
 local friendCache: { [string]: boolean } = {}
+-- Mega-Planeta (naraz najwyżej jedna)
+type MegaState = { Body: Configuration, Progress: number, Hits: { [Player]: number } }
+local mega: MegaState? = nil
+-- gracze z rękawicą Gravity unoszą się w trakcie ciągnięcia: oryginalna wysokość bioder
+local floating: { [Player]: number } = {}
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -125,6 +134,20 @@ local function restoreWalk(player: Player)
 	local _, humanoid = getRoot(player)
 	if humanoid then
 		humanoid.WalkSpeed = Config.Player.WalkSpeed
+		local hip = floating[player]
+		if hip then
+			humanoid.HipHeight = hip
+		end
+	end
+	floating[player] = nil
+end
+
+-- Spowolnij gracza na czas ciągnięcia; mityczna rękawica unosi go nad ziemię.
+local function startPullPose(player: Player, humanoid: Humanoid)
+	humanoid.WalkSpeed = P.PullerWalkSpeed
+	if player:GetAttribute("Gauntlet") == "Gravity" and not floating[player] then
+		floating[player] = humanoid.HipHeight
+		humanoid.HipHeight += 2.5
 	end
 end
 
@@ -343,9 +366,155 @@ local function join(player: Player, body: Configuration, humanoid: Humanoid)
 	}
 	body:SetAttribute("Puller2Id", player.UserId)
 	body:SetAttribute("Mode", mode)
-	humanoid.WalkSpeed = P.PullerWalkSpeed
+	startPullPose(player, humanoid)
 	sendState(player, active[player])
 	sendState(leader, la)
+end
+
+-- Mega-Planeta ---------------------------------------------------------------------
+
+local function megaPullers(): string
+	local ids = {}
+	for p, a in active do
+		if a.Mode == "Mega" then
+			table.insert(ids, tostring(p.UserId))
+		end
+	end
+	return table.concat(ids, ",")
+end
+
+local function megaSync()
+	local m = mega
+	if not m then
+		return
+	end
+	m.Body:SetAttribute("Progress", m.Progress)
+	m.Body:SetAttribute("Pullers", megaPullers())
+	for p, a in active do
+		if a.Mode == "Mega" then
+			a.Sim.Progress = m.Progress
+			sendState(p, a)
+		end
+	end
+end
+
+-- Zabiera wszystkich z Mega-Planety. reason: "Success" | "Escaped"
+local function megaEnd(reason: string)
+	local m = mega
+	if not m then
+		return
+	end
+	mega = nil
+	for p, a in active do
+		if a.Mode == "Mega" then
+			active[p] = nil
+			restoreWalk(p)
+			Remotes.event("PullEnded"):FireClient(p, reason, a.BodyId)
+		end
+	end
+	local body = m.Body
+	if not body.Parent then
+		return
+	end
+	if reason == "Success" then
+		local pos = BodyMotion.orbitPosition(body, now())
+		Remotes.event("OrbCracked"):FireAllClients(pos, "Legendary", 0)
+		Remotes.event("Notify"):FireAllClients(Strings.MegaDone)
+		local M = Config.Mega
+		for p, hits in m.Hits do
+			if p.Parent and hits >= M.MinHitsForReward then
+				local rarity = Roll.weighted(M.RewardChances, Config.RarityOrder, nil, BonusService.luck(p))
+				RevealService.giveCreature(p, rarity)
+			elseif p.Parent then
+				notify(p, Strings.MegaTooFewHits)
+			end
+		end
+	else
+		Remotes.event("Notify"):FireAllClients(Strings.MegaEscaped)
+	end
+	body:Destroy()
+end
+
+-- EventService: nowa Mega-Planeta na niebie.
+function PullService.megaStarted(body: Configuration)
+	if mega then
+		megaEnd("Escaped")
+	end
+	body:SetAttribute("FrozenPos", BodyMotion.orbitPosition(body, now()))
+	mega = { Body = body, Progress = 0, Hits = {} }
+end
+
+-- EventService: czas minął.
+function PullService.megaExpired()
+	megaEnd("Escaped")
+end
+
+function PullService.megaActive(): boolean
+	return mega ~= nil
+end
+
+local function megaJoin(player: Player, body: Configuration, root: BasePart, humanoid: Humanoid)
+	local m = mega
+	if not m or m.Body ~= body then
+		return
+	end
+	local flat = Vector3.new(root.Position.X, 0, root.Position.Z)
+	if flat.Magnitude > Config.Mega.MaxDistance then
+		notify(player, Strings.TooFar)
+		return
+	end
+	local profile = DataService.get(player)
+	if not profile then
+		return
+	end
+	local M = Config.Mega
+	local tNow = now()
+	-- wymagana siła rośnie z liczbą graczy na serwerze
+	local needed = M.HitsPerPlayer * math.max(M.MinPlayersFactor, #Players:GetPlayers())
+	local gain = (1 + M.StrengthBonus * (profile.Strength - 1)) / needed
+	local sim = PullSim.new(profile.Strength, Config.RarityWeight.Rare, gain, tNow, Random.new())
+	sim.Progress = m.Progress
+	active[player] = {
+		BodyId = body.Name,
+		Body = body,
+		Sim = sim,
+		Seq = 0,
+		SendTimer = 0,
+		LastTap = tNow,
+		Mode = "Mega",
+		Partner = nil,
+		Lead = false,
+	}
+	m.Hits[player] = m.Hits[player] or 0
+	startPullPose(player, humanoid)
+	megaSync()
+end
+
+local function megaTap(player: Player, a: Active, t: number)
+	local m = mega
+	if not m then
+		return
+	end
+	local before = a.Sim.Progress
+	local baseSpeed = a.Sim.Speed
+	local result = PullSim.tap(a.Sim, t)
+	-- wskaźnik nie przyspiesza w nieskończoność (dużo trafień w jednym ciągnięciu)
+	a.Sim.Speed = math.min(a.Sim.Speed, PullSim.markerSpeed(Config.RarityWeight.Rare) * 1.6)
+	if a.Sim.Speed < baseSpeed then
+		a.Sim.Speed = baseSpeed
+	end
+	local delta = a.Sim.Progress - before
+	if delta > 0 then
+		m.Hits[player] = (m.Hits[player] or 0) + 1
+		m.Progress = math.min(1, m.Progress + delta)
+	end
+	a.Sim.Progress = m.Progress -- pudło nie zabiera wspólnego postępu
+	sendState(player, a, result)
+	if m.Progress >= 1 then
+		megaEnd("Success")
+	else
+		megaSync()
+	end
 end
 
 local function onRequest(player: Player, bodyId: unknown)
@@ -362,6 +531,12 @@ local function onRequest(player: Player, bodyId: unknown)
 	end
 	local root, humanoid = getRoot(player)
 	if not root or not humanoid then
+		return
+	end
+	-- Mega-Planeta: można dołączyć zawsze (nagroda trafia od razu do stworków)
+	local maybeMega = SpawnService.getBody(bodyId)
+	if maybeMega and maybeMega:GetAttribute("Mega") then
+		megaJoin(player, maybeMega, root, humanoid)
 		return
 	end
 	if RevealService.hasOrb(player) or landing[player] then
@@ -425,7 +600,7 @@ local function onRequest(player: Player, bodyId: unknown)
 		Partner = nil,
 		Lead = true,
 	}
-	humanoid.WalkSpeed = P.PullerWalkSpeed
+	startPullPose(player, humanoid)
 	sendState(player, active[player])
 end
 
@@ -451,6 +626,10 @@ local function onTap(player: Player, clientTime: unknown)
 		return
 	end
 	a.LastTap = t
+	if a.Mode == "Mega" then
+		megaTap(player, a, t)
+		return
+	end
 	local before = a.Sim.Progress
 	local result = PullSim.tap(a.Sim, t)
 	local delta = a.Sim.Progress - before
@@ -554,6 +733,12 @@ function PullService.leave(player: Player)
 	if not a then
 		return
 	end
+	if a.Mode == "Mega" then
+		-- trafienia zostają policzone (nagroda, jeśli Mega-Planeta spadnie)
+		release(player, "Cancelled")
+		megaSync()
+		return
+	end
 	if a.Lead then
 		finish(player, "Cancelled")
 		return
@@ -597,7 +782,11 @@ function PullService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		PullService.leave(player)
 		landing[player] = nil
+		floating[player] = nil
 		lastRequest[player] = nil
+		if mega then
+			mega.Hits[player] = nil
+		end
 		inputLimiter:remove(player)
 		for key in friendCache do
 			if string.find(key, tostring(player.UserId), 1, true) then
