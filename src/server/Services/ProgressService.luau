@@ -271,6 +271,9 @@ local function onRebirth(player: Player)
 	profile.Inventory = {}
 	profile.Stands = {}
 	profile.StandCount = Config.Stands.Start
+	if player:GetAttribute("Pass_ExtraStands") then
+		profile.StandCount += Config.Boosts.ExtraStands
+	end
 	-- rękawice od nowa; mityczna zostaje na zawsze
 	local keepGravity = profile.OwnedGauntlets.Gravity == true
 	profile.OwnedGauntlets = { [Config.Player.StartGauntlet] = true }

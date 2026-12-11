@@ -44,6 +44,9 @@ export type DataSnapshot = {
 	Rebirths: number?,
 	DailyStreak: number?,
 	LastDailyClaim: number?,
+	OwnedSkins: { [string]: boolean }?,
+	OwnedOrbFx: { [string]: boolean }?,
+	StarterPackBought: boolean?,
 }
 
 export type GauntletDef = {

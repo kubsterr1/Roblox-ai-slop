@@ -21,6 +21,8 @@ local RELIABLE = {
 	"Train",
 	"ClaimDaily",
 	"Rebirth",
+	"EquipCosmetic",
+	"TutorialDone",
 	-- serwer -> klient
 	"PullEnded",
 	"OrbCracked",

@@ -45,6 +45,12 @@ type Active = {
 local PullService = {}
 
 local P = Config.Pull
+local B = Config.Boosts
+
+-- Gamepass Super Glove: szybsze przyciąganie (nie w pojedynkach).
+local function superGlove(player: Player): number
+	return if player:GetAttribute("Pass_SuperGlove") then B.SuperGloveSpeed else 1
+end
 local active: { [Player]: Active } = {}
 local landing: { [Player]: boolean } = {}
 local lastRequest: { [Player]: number } = {}
@@ -286,7 +292,8 @@ local function canReach(player: Player, body: Configuration, root: BasePart, pos
 	local glove = Gauntlets[profile.Gauntlet] or Gauntlets.Starter
 	local zoneIndex = body:GetAttribute("Zone") :: number
 	local zone = Config.Zones[zoneIndex]
-	if zoneIndex > glove.MaxZone or (pos - root.Position).Magnitude > zone.MaxDist + P.MaxDistanceSlack then
+	local slack = P.MaxDistanceSlack * (if player:GetAttribute("Pass_SuperGlove") then B.SuperGloveRange else 1)
+	if zoneIndex > glove.MaxZone or (pos - root.Position).Magnitude > zone.MaxDist + slack then
 		notify(player, Strings.TooFar)
 		return false
 	end
@@ -576,7 +583,10 @@ local function onRequest(player: Player, bodyId: unknown)
 	local rarity = body:GetAttribute("Rarity") :: string
 	local weight = Config.RarityWeight[rarity] or 1
 	local strength = profile.Strength
-	local gain = (P.HitGain + P.HitGainPerStrength * (strength - 1)) * glove.SpeedMult / math.sqrt(weight)
+	local gain = (P.HitGain + P.HitGainPerStrength * (strength - 1))
+		* glove.SpeedMult
+		* superGlove(player)
+		/ math.sqrt(weight)
 	local sim = PullSim.new(strength, weight, gain, tNow, Random.new())
 
 	-- zamroź ciało w miejscu i oznacz jako ciągnięte
@@ -706,7 +716,8 @@ local function step(dt: number)
 		-- gracz odszedł za daleko od ciała
 		local frozen = a.Body:GetAttribute("FrozenPos") :: Vector3
 		local zone = Config.Zones[a.Body:GetAttribute("Zone") :: number]
-		if (frozen - root.Position).Magnitude > zone.MaxDist + P.MaxDistanceSlack + 20 then
+		local slack = P.MaxDistanceSlack * (if player:GetAttribute("Pass_SuperGlove") then B.SuperGloveRange else 1)
+		if (frozen - root.Position).Magnitude > zone.MaxDist + slack + 20 then
 			if a.Lead then
 				finish(player, "Cancelled")
 			else
@@ -753,7 +764,10 @@ function PullService.leave(player: Player)
 		local glove = Gauntlets[if profile then profile.Gauntlet else "Starter"] or Gauntlets.Starter
 		local weight = Config.RarityWeight[a.Body:GetAttribute("Rarity") :: string] or 1
 		local strength = if profile then profile.Strength else 1
-		pa.Sim.Gain = (P.HitGain + P.HitGainPerStrength * (strength - 1)) * glove.SpeedMult / math.sqrt(weight)
+		pa.Sim.Gain = (P.HitGain + P.HitGainPerStrength * (strength - 1))
+			* glove.SpeedMult
+			* superGlove(partner)
+			/ math.sqrt(weight)
 		a.Body:SetAttribute("Puller2Id", 0)
 		a.Body:SetAttribute("Mode", "")
 		sendState(partner, pa)

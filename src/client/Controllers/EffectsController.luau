@@ -76,17 +76,29 @@ local function pullersOf(data: Configuration): { number }
 	return ids
 end
 
-local function makeBeam(origin: Attachment, target: Attachment, gloveId: string, rebirths: number): BeamFx
+local function makeBeam(
+	origin: Attachment,
+	target: Attachment,
+	gloveId: string,
+	rebirths: number,
+	skinId: string
+): BeamFx
 	local def = Gauntlets[gloveId] or Gauntlets.Starter
 	-- każdy rebirth daje nowy kolor wiązki (mityczna rękawica zostaje przy swoim)
+	local color1 = def.BeamColor
 	local color2 = if gloveId ~= "Gravity"
 		then Progression.rebirthBeamColor(rebirths) or def.BeamColor2
 		else def.BeamColor2
+	-- kupiona skórka wiązki (albo złota wiązka VIP) ma pierwszeństwo
+	local skin = if skinId ~= "" then Config.Skins[skinId] else nil
+	if skin then
+		color1, color2 = skin.Color, skin.Color2
+	end
 	local outer = Instance.new("Beam")
 	outer.Name = "PullBeamOuter"
 	outer.Attachment0 = origin
 	outer.Attachment1 = target
-	outer.Color = ColorSequence.new(color2, def.BeamColor)
+	outer.Color = ColorSequence.new(color2, color1)
 	outer.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.2),
 		NumberSequenceKeypoint.new(0.5, 0.45),
@@ -108,7 +120,7 @@ local function makeBeam(origin: Attachment, target: Attachment, gloveId: string,
 	core.Name = "PullBeamCore"
 	core.Attachment0 = origin
 	core.Attachment1 = target
-	core.Color = ColorSequence.new(Color3.new(1, 1, 1), def.BeamColor)
+	core.Color = ColorSequence.new(Color3.new(1, 1, 1), color1)
 	core.Transparency = NumberSequence.new(0)
 	core.Width0 = 0.4
 	core.Width1 = 1.2
@@ -121,7 +133,7 @@ local function makeBeam(origin: Attachment, target: Attachment, gloveId: string,
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = "HandSparkles"
 	emitter.Texture = SPARKLE
-	emitter.Color = ColorSequence.new(def.BeamColor, color2)
+	emitter.Color = ColorSequence.new(color1, color2)
 	emitter.LightEmission = 1
 	emitter.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.6),
@@ -171,7 +183,11 @@ local function updateBeams()
 						local puller = Players:GetPlayerByUserId(pullerId)
 						local gloveId = puller and puller:GetAttribute("Gauntlet") :: string? or "Starter"
 						local rebirths = puller and puller:GetAttribute("Rebirths") :: number? or 0
-						fx = makeBeam(origin, target, gloveId or "Starter", rebirths or 0)
+						local skin = puller and puller:GetAttribute("Skin") :: string? or ""
+						if skin == "" and puller and puller:GetAttribute("Pass_VIP") then
+							skin = "VIP"
+						end
+						fx = makeBeam(origin, target, gloveId or "Starter", rebirths or 0, skin or "")
 						beams[key] = fx
 					end
 					-- "żywa" wiązka: faluje
@@ -313,10 +329,11 @@ local CONFETTI_COLORS = {
 	Color3.fromRGB(200, 120, 255),
 }
 
-local function confetti(pos: Vector3, count: number)
+local function confetti(pos: Vector3, count: number, colors: { Color3 }?)
 	local rng = Random.new()
+	local palette = colors or CONFETTI_COLORS
 	for _ = 1, count do
-		local c = CONFETTI_COLORS[rng:NextInteger(1, #CONFETTI_COLORS)]
+		local c = palette[rng:NextInteger(1, #palette)]
 		local p = Parts.make({
 			Name = "Confetti",
 			Size = Vector3.new(0.5, 0.08, 0.3),
@@ -469,9 +486,13 @@ end
 
 local function onOrbCracked(pos: Vector3, rarity: string, userId: number)
 	local color = Config.RarityColors[rarity] or Color3.new(1, 1, 1)
+	-- kupiony efekt pęknięcia kuli (widzą go wszyscy)
+	local owner = Players:GetPlayerByUserId(userId)
+	local fxId = owner and owner:GetAttribute("OrbFx")
+	local fxColors = if typeof(fxId) == "string" then Config.OrbFx[fxId] else nil
 	flash(pos, color, 8)
-	burst(pos, color, 70, 30, 1.4)
-	confetti(pos, 40)
+	burst(pos, if fxColors then fxColors[1] else color, 70, 30, 1.4)
+	confetti(pos, if fxColors then 80 else 40, fxColors)
 	shockwave(pos, color, 30)
 	if userId == localPlayer.UserId then
 		EffectsController.shake(0.6, 0.35)

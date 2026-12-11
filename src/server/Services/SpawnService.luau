@@ -62,6 +62,11 @@ function SpawnService.spawnFor(player: Player, zoneIndex: number): Configuration
 	local zone = Config.Zones[zoneIndex]
 	local kind = Bodies[zone.Body]
 	local rarity = Roll.weighted(zone.Chances, Config.RarityOrder, rng, BonusService.luck(player))
+	-- samouczek: zanim gracz znajdzie pierwszego stworka, dostaje gwarantowany Uncommon
+	local profile = DataService.get(player)
+	if profile and not profile.TutorialDone and next(profile.Index) == nil then
+		rarity = "Uncommon"
+	end
 
 	nextId += 1
 	local body = Instance.new("Configuration")

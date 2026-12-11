@@ -16,12 +16,15 @@ local EffectsController = require(script.Controllers.EffectsController)
 local CreatureController = require(script.Controllers.CreatureController)
 local BaseController = require(script.Controllers.BaseController)
 local ProgressController = require(script.Controllers.ProgressController)
+local TutorialController = require(script.Controllers.TutorialController)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
 gui.Name = "MainGui"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+-- telefony z wycięciem ekranu: UI nie wchodzi pod wycięcie (na komputerze bez zmian)
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -35,5 +38,6 @@ EffectsController.init()
 CreatureController.init(gui)
 BaseController.init(gui)
 ProgressController.init(gui)
+TutorialController.init(gui)
 
 print(`[Client] {Config.GAME_NAME} v{Config.VERSION}`)

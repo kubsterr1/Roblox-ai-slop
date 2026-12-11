@@ -370,4 +370,74 @@ Config.Leaderboard = {
 	Size = 10,
 }
 
+-- Monetyzacja (kamień 6) ------------------------------------------------------------
+-- Id = 0: produkt jeszcze nie założony w Creator Hub (Kuba wpisze tu prawdziwe ID).
+-- Price = cena w Robux pokazywana, dopóki Roblox nie poda prawdziwej (tylko do testów).
+-- Random = true: wpływa na losowanie (ukrywany, gdy PolicyService zabrania płatnych losowań).
+export type ProductDef = {
+	Key: string,
+	Id: number,
+	Price: number,
+	Kind: string, -- "Boost" | "Pack" | "Skin" | "OrbFx"
+	Random: boolean?,
+	Order: number,
+}
+
+Config.Products = {
+	Luck2x = { Key = "Luck2x", Id = 0, Price = 49, Kind = "Boost", Random = true, Order = 1 },
+	PlanetRain = { Key = "PlanetRain", Id = 0, Price = 149, Kind = "Boost", Random = true, Order = 2 },
+	StarterPack = { Key = "StarterPack", Id = 0, Price = 49, Kind = "Pack", Order = 3 },
+	SkinCandy = { Key = "SkinCandy", Id = 0, Price = 25, Kind = "Skin", Order = 10 },
+	SkinFrost = { Key = "SkinFrost", Id = 0, Price = 49, Kind = "Skin", Order = 11 },
+	SkinGalaxy = { Key = "SkinGalaxy", Id = 0, Price = 99, Kind = "Skin", Order = 12 },
+	SkinDragon = { Key = "SkinDragon", Id = 0, Price = 149, Kind = "Skin", Order = 13 },
+	OrbHearts = { Key = "OrbHearts", Id = 0, Price = 25, Kind = "OrbFx", Order = 20 },
+	OrbFireworks = { Key = "OrbFireworks", Id = 0, Price = 49, Kind = "OrbFx", Order = 21 },
+	OrbRainbow = { Key = "OrbRainbow", Id = 0, Price = 99, Kind = "OrbFx", Order = 22 },
+} :: { [string]: ProductDef }
+
+export type PassDef = { Key: string, Id: number, Price: number, Order: number }
+
+Config.Passes = {
+	AutoCollect = { Key = "AutoCollect", Id = 0, Price = 99, Order = 1 },
+	ExtraStands = { Key = "ExtraStands", Id = 0, Price = 199, Order = 2 },
+	SuperGlove = { Key = "SuperGlove", Id = 0, Price = 199, Order = 3 },
+	VIP = { Key = "VIP", Id = 0, Price = 399, Order = 4 },
+} :: { [string]: PassDef }
+
+Config.Boosts = {
+	LuckMult = 2, -- Luck x2
+	LuckSeconds = 15 * 60,
+	RainSeconds = 10 * 60, -- Planet Rain dla całego serwera
+	StarterCash = 2500,
+	StarterShards = 50,
+	StarterGloves = { "Magnet", "Crystal" }, -- od razu strefa 2
+	ExtraStands = 4,
+	SuperGloveSpeed = 1.5, -- +50% szybkości przyciągania (nie w pojedynkach)
+	SuperGloveRange = 1.5, -- +50% zapasu zasięgu
+	VipCash = 1.25,
+}
+
+-- Skórki wiązki (kolory zamiast koloru rękawicy). VIP ma złotą wiązkę, gdy nie nosi skórki.
+Config.Skins = {
+	SkinCandy = { Color = Color3.fromRGB(255, 120, 200), Color2 = Color3.fromRGB(255, 255, 255) },
+	SkinFrost = { Color = Color3.fromRGB(150, 240, 255), Color2 = Color3.fromRGB(230, 250, 255) },
+	SkinGalaxy = { Color = Color3.fromRGB(150, 80, 255), Color2 = Color3.fromRGB(60, 140, 255) },
+	SkinDragon = { Color = Color3.fromRGB(255, 70, 30), Color2 = Color3.fromRGB(255, 200, 40) },
+	VIP = { Color = Color3.fromRGB(255, 215, 60), Color2 = Color3.fromRGB(255, 255, 200) },
+} :: { [string]: { Color: Color3, Color2: Color3 } }
+
+-- Efekty pęknięcia kuli (kolory konfetti i wybuchu).
+Config.OrbFx = {
+	OrbHearts = { Color3.fromRGB(255, 90, 150), Color3.fromRGB(255, 170, 210) },
+	OrbFireworks = { Color3.fromRGB(255, 220, 70), Color3.fromRGB(90, 200, 255), Color3.fromRGB(255, 90, 90) },
+	OrbRainbow = {
+		Color3.fromRGB(255, 80, 80),
+		Color3.fromRGB(255, 200, 60),
+		Color3.fromRGB(90, 255, 120),
+		Color3.fromRGB(80, 170, 255),
+		Color3.fromRGB(200, 100, 255),
+	},
+} :: { [string]: { Color3 } }
+
 return Config

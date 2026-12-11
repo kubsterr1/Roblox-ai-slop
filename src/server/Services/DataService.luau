@@ -33,7 +33,12 @@ export type Profile = {
 	DailyStreak: number,
 	LastDailyClaim: number,
 	LastOnline: number,
-	ProcessedReceipts: { [string]: boolean },
+	ProcessedReceipts: { [string]: number }, -- PurchaseId -> kiedy nadano (os.time)
+	OwnedOrbFx: { [string]: boolean },
+	EquippedOrbFx: string,
+	LuckUntil: number, -- Luck x2 działa do (os.time)
+	StarterPackBought: boolean,
+	ExtraStandsGiven: boolean,
 	Settings: { [string]: any },
 	TutorialDone: boolean,
 }
@@ -59,6 +64,11 @@ local TEMPLATE: Profile = {
 	LastDailyClaim = 0,
 	LastOnline = 0,
 	ProcessedReceipts = {},
+	OwnedOrbFx = {},
+	EquippedOrbFx = "",
+	LuckUntil = 0,
+	StarterPackBought = false,
+	ExtraStandsGiven = false,
 	Settings = {},
 	TutorialDone = false,
 }
@@ -99,6 +109,9 @@ function DataService.sync(player: Player)
 		Rebirths = profile.Rebirths,
 		DailyStreak = profile.DailyStreak,
 		LastDailyClaim = profile.LastDailyClaim,
+		OwnedSkins = profile.OwnedSkins,
+		OwnedOrbFx = profile.OwnedOrbFx,
+		StarterPackBought = profile.StarterPackBought,
 	}
 	Remotes.event("DataChanged"):FireClient(player, snapshot)
 end
@@ -121,6 +134,16 @@ function DataService.spend(player: Player, amount: number): boolean
 	profile.Cash -= amount
 	player:SetAttribute("Cash", profile.Cash)
 	return true
+end
+
+-- Przyspiesz zapis (po zakupie za Robux), bez czekania na autozapis.
+function DataService.saveSoon(player: Player)
+	local session = sessions[player]
+	if session then
+		pcall(function()
+			session:Save()
+		end)
+	end
 end
 
 function DataService.newUid(profile: Profile): string
@@ -149,6 +172,10 @@ function DataService.publish(player: Player)
 		end
 	end
 	player:SetAttribute("Constellations", lit)
+	player:SetAttribute("Skin", profile.EquippedSkin)
+	player:SetAttribute("OrbFx", profile.EquippedOrbFx)
+	player:SetAttribute("LuckUntil", profile.LuckUntil)
+	player:SetAttribute("TutorialDone", profile.TutorialDone)
 end
 
 function DataService.addShards(player: Player, amount: number)

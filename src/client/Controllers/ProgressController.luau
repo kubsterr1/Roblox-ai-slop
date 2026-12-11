@@ -1,6 +1,6 @@
 --!strict
--- Długi postęp po stronie klienta: pasek wydarzeń, Indeks, Dzienna skrzynka, Rebirth
--- i przyciski do nich w HUD.
+-- Długi postęp i sklep po stronie klienta: pasek wydarzeń, Indeks, Dzienna skrzynka, Rebirth,
+-- Sklep Robux, Tabela szans i przyciski do nich w HUD.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +12,8 @@ local EventBanner = require(script.Parent.Parent.UI.EventBanner)
 local IndexPanel = require(script.Parent.Parent.UI.IndexPanel)
 local DailyPanel = require(script.Parent.Parent.UI.DailyPanel)
 local RebirthPanel = require(script.Parent.Parent.UI.RebirthPanel)
+local StorePanel = require(script.Parent.Parent.UI.StorePanel)
+local OddsPanel = require(script.Parent.Parent.UI.OddsPanel)
 local DataController = require(script.Parent.DataController)
 
 local ProgressController = {}
@@ -68,6 +70,69 @@ local function supernovaIcon(f: Frame)
 	end
 end
 
+local function oddsIcon(f: Frame)
+	-- trzy słupki (procenty)
+	for i, h in { 0.45, 0.75, 1 } do
+		Theme.new("Frame", {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale((i - 1) * 0.36, 1),
+			Size = UDim2.fromScale(0.26, h),
+			BackgroundColor3 = Config.RarityColors[Config.RarityOrder[i + 1]],
+			Parent = f,
+		}, { Theme.corner(0.3) })
+	end
+end
+
+local function gemIcon(f: Frame)
+	Theme.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.75, 0.75),
+		Rotation = 45,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Parent = f,
+	}, {
+		Theme.corner(0.2),
+		Theme.stroke(2),
+		Theme.gradient(Color3.fromRGB(120, 255, 170), Color3.fromRGB(20, 150, 90), 90),
+	})
+end
+
+-- Duży przycisk sklepu Robux po prawej (nad przyciskiem PULL).
+local function storeButton(gui: ScreenGui)
+	local b = Theme.new("TextButton", {
+		Name = "StoreButton",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromScale(0.985, 0.455),
+		Size = UDim2.fromScale(0.1, 0.1),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Text = "",
+		Parent = gui,
+	}, {
+		Theme.corner(0.3),
+		Theme.stroke(3),
+		Theme.gradient(Color3.fromRGB(80, 230, 140), Theme.Colors.PanelLight, 135),
+		Theme.new("UISizeConstraint", { MinSize = Vector2.new(58, 58) }),
+	})
+	local holder = Theme.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.4),
+		Size = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Parent = b,
+	})
+	gemIcon(holder)
+	Theme.label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.96),
+		Size = UDim2.fromScale(0.95, 0.26),
+		Text = Strings.Store,
+		Parent = b,
+	})
+	b.Activated:Connect(StorePanel.toggle)
+end
+
 function ProgressController.init(gui: ScreenGui)
 	EventBanner.init(gui)
 	IndexPanel.init(gui)
@@ -75,6 +140,10 @@ function ProgressController.init(gui: ScreenGui)
 	RebirthPanel.init(gui)
 	DataController.onChanged(IndexPanel.setData)
 	DataController.onChanged(DailyPanel.setData)
+	OddsPanel.init(gui)
+	StorePanel.init(gui, OddsPanel.open)
+	DataController.onChanged(StorePanel.setData)
+	storeButton(gui)
 
 	Hud.sideButton(Strings.Index, Theme.Colors.Yellow, Color3.fromRGB(255, 140, 40), 1, indexIcon, IndexPanel.toggle)
 	local dailyDot = Hud.sideButton(
@@ -94,6 +163,7 @@ function ProgressController.init(gui: ScreenGui)
 		supernovaIcon,
 		RebirthPanel.toggle
 	)
+	Hud.sideButton(Strings.Odds, Theme.Colors.Blue, Theme.Colors.PanelLight, 4, oddsIcon, OddsPanel.toggle)
 end
 
 return ProgressController

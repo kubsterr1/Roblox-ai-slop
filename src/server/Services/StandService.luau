@@ -353,7 +353,13 @@ local function tick()
 			continue
 		end
 		local income = StandService.incomeOf(player, profile)
-		profile.Uncollected += income * S.TickInterval
+		if player:GetAttribute("Pass_AutoCollect") then
+			-- gamepass Auto Collect: kasa od razu na konto
+			DataService.addCash(player, income * S.TickInterval + profile.Uncollected)
+			profile.Uncollected = 0
+		else
+			profile.Uncollected += income * S.TickInterval
+		end
 		player:SetAttribute("Income", income)
 		updateCollectLabel(base.Model, profile.Uncollected)
 	end

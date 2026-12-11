@@ -2,6 +2,7 @@
 -- Pasek wydarzeń na górze ekranu: Deszcz planet, Kosmiczna pogoda i Mega-Planeta
 -- z prawdziwym odliczaniem (czasy z ReplicatedStorage.GameState).
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -19,6 +20,7 @@ local COLORS: { [string]: Color3 } = {
 	GoldenRain = Config.Golden.Color,
 	Supernova = Color3.fromRGB(255, 110, 200),
 	Mega = Color3.fromRGB(255, 220, 70),
+	Luck = Color3.fromRGB(120, 255, 160),
 	MegaWait = Color3.fromRGB(200, 190, 240),
 }
 
@@ -82,6 +84,10 @@ local function update(state: Instance)
 		set(chips[kind], on, Strings.EventNames[kind] .. "  " .. Format.time(weatherUntil - t))
 	end
 
+	-- twój Luck x2 (prawdziwy czas do końca)
+	local luckUntil = (Players.LocalPlayer:GetAttribute("LuckUntil") :: number?) or 0
+	set(chips.Luck, luckUntil > t, Strings.EventNames.Luck .. "  " .. Format.time(luckUntil - t))
+
 	local megaUntil = num("MegaUntil")
 	local nextMega = num("NextMega")
 	if megaUntil > t then
@@ -110,7 +116,7 @@ function EventBanner.init(gui: ScreenGui)
 		}),
 		Theme.new("UISizeConstraint", { MinSize = Vector2.new(320, 22) }),
 	})
-	local order = { "Mega", "Rain", "Eclipse", "GoldenRain", "Supernova", "MegaWait" }
+	local order = { "Mega", "Luck", "Rain", "Eclipse", "GoldenRain", "Supernova", "MegaWait" }
 	for i, id in order do
 		chips[id] = chip(id, i)
 	end
