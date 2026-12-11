@@ -15,12 +15,17 @@ local RELIABLE = {
 	"PlaceCreature",
 	"RemoveCreature",
 	"SellCreature",
+	"BuyGauntlet",
+	"EquipGauntlet",
+	"BuyStand",
+	"Train",
 	-- serwer -> klient
 	"PullEnded",
 	"OrbCracked",
 	"Notify",
 	"Reveal",
 	"DataChanged",
+	"OfflineEarnings",
 }
 
 -- częste pakiety, które mogą zginąć (nowszy i tak zaraz przyjdzie)

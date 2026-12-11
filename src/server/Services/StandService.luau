@@ -12,6 +12,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local CreatureMath = require(ReplicatedStorage.Shared.Util.CreatureMath)
+local Economy = require(ReplicatedStorage.Shared.Util.Economy)
 local CreatureBuilder = require(ReplicatedStorage.Shared.Builders.CreatureBuilder)
 local DataService = require(script.Parent.DataService)
 local BaseService = require(script.Parent.BaseService)
@@ -149,6 +150,10 @@ function StandService.give(player: Player, entry: Types.CreatureEntry): (string?
 	end
 	local uid = DataService.newUid(profile)
 	profile.Inventory[uid] = entry
+	-- indeks odkryć (zostaje na zawsze, także po rebirthie)
+	local found = profile.Index[entry.Id] or {}
+	found[entry.Mutation] = true
+	profile.Index[entry.Id] = found
 	local index = firstFree(profile)
 	if index then
 		profile.Stands[tostring(index)] = uid
@@ -265,6 +270,57 @@ local function collect(player: Player)
 	Remotes.event("Notify"):FireClient(player, "+$" .. Format.short(amount))
 end
 
+-- Zarobek na sekundę ze wszystkich odblokowanych stojaków.
+function StandService.incomeOf(profile: DataService.Profile): number
+	local income = 0
+	for key, uid in profile.Stands do
+		local entry = profile.Inventory[uid]
+		if entry and (tonumber(key) or 99) <= profile.StandCount then
+			income += CreatureMath.earn(entry)
+		end
+	end
+	return income
+end
+
+local function onBuyStand(player: Player)
+	if not limiter:check(player) then
+		return
+	end
+	local profile = DataService.get(player)
+	if not profile or profile.StandCount >= S.Max then
+		return
+	end
+	local price = Economy.standPrice(profile.StandCount + 1)
+	if not DataService.spend(player, price) then
+		Remotes.event("Notify"):FireClient(player, Strings.NotEnoughCash)
+		return
+	end
+	profile.StandCount += 1
+	player:SetAttribute("StandCount", profile.StandCount)
+	refresh(player)
+	DataService.sync(player)
+	Remotes.event("Notify"):FireClient(player, Strings.StandBought)
+end
+
+-- Po wczytaniu danych: postaw stworki i wypłać kasę offline.
+local function onLoaded(player: Player, profile: DataService.Profile, offlineSeconds: number)
+	-- baza jest przydzielana w BaseService przy wejściu; poczekaj, aż będzie
+	local t0 = os.clock()
+	while not BaseService.getBase(player) and player.Parent == Players and os.clock() - t0 < 10 do
+		task.wait(0.2)
+	end
+	refresh(player)
+	local O = Config.Offline
+	if offlineSeconds >= O.MinSeconds then
+		local seconds = math.min(offlineSeconds, O.MaxSeconds)
+		local amount = math.floor(StandService.incomeOf(profile) * O.Rate * seconds)
+		if amount > 0 then
+			DataService.addCash(player, amount)
+			Remotes.event("OfflineEarnings"):FireClient(player, amount, seconds)
+		end
+	end
+end
+
 local function tick()
 	for _, player in Players:GetPlayers() do
 		local profile = DataService.get(player)
@@ -272,13 +328,7 @@ local function tick()
 		if not profile or not base then
 			continue
 		end
-		local income = 0
-		for key, uid in profile.Stands do
-			local entry = profile.Inventory[uid]
-			if entry and (tonumber(key) or 99) <= profile.StandCount then
-				income += CreatureMath.earn(entry)
-			end
-		end
+		local income = StandService.incomeOf(profile)
 		profile.Uncollected += income * S.TickInterval
 		player:SetAttribute("Income", income)
 		updateCollectLabel(base.Model, profile.Uncollected)
@@ -305,14 +355,8 @@ function StandService.start()
 		end
 	end
 
-	local function onAdded(player: Player)
-		-- baza jest przydzielana w BaseService; poczekaj chwilę
-		task.delay(0.5, refresh, player)
-	end
-	Players.PlayerAdded:Connect(onAdded)
-	for _, p in Players:GetPlayers() do
-		onAdded(p)
-	end
+	Remotes.event("BuyStand").OnServerEvent:Connect(onBuyStand)
+	DataService.onLoaded(onLoaded)
 	Players.PlayerRemoving:Connect(function(player)
 		local base = lastBase[player]
 		if base then

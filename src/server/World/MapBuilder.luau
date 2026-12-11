@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Parts = require(ReplicatedStorage.Shared.Builders.Parts)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local GauntletBuilder = require(ReplicatedStorage.Shared.Builders.GauntletBuilder)
 
 local MapBuilder = {}
 
@@ -139,6 +140,160 @@ local function buildCenter(parent: Instance)
 		Material = Enum.Material.Neon,
 		Parent = parent,
 	})
+end
+
+-- Podpis nad obiektem (billboard z dużym napisem).
+local function sign(parent: BasePart, text: string, height: number, color: Color3)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Sign"
+	gui.Size = UDim2.fromScale(8, 2)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.MaxDistance = 80
+	gui.LightInfluence = 0
+	gui.Parent = parent
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.Text = text
+	label.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2.5
+	stroke.Color = Color3.fromRGB(40, 20, 70)
+	stroke.Parent = label
+end
+
+-- Stanowisko treningu: podest i hantla z dwóch asteroid (klient ją podnosi przy treningu).
+local function buildTrainStation(base: Model, frame: CFrame)
+	local station = Instance.new("Model")
+	station.Name = "TrainStation"
+	local at = frame * CFrame.new(Config.Training.StationOffset)
+	local pad = Parts.cylinderY({
+		Name = "Pad",
+		Size = Vector3.new(9, 0.5, 9),
+		CFrame = at * CFrame.new(0, 0.3, 0),
+		Color = Color3.fromRGB(120, 90, 200),
+		Parent = station,
+	})
+	Parts.cylinderY({
+		Name = "PadRim",
+		Size = Vector3.new(9.6, 0.3, 9.6),
+		CFrame = at * CFrame.new(0, 0.2, 0),
+		Color = Color3.fromRGB(255, 200, 90),
+		Material = Enum.Material.Neon,
+		Parent = station,
+	})
+	-- stojak na hantlę
+	for _, x in { -2.2, 2.2 } do
+		Parts.make({
+			Name = "Rack",
+			Size = Vector3.new(0.5, 2.2, 0.5),
+			CFrame = at * CFrame.new(x, 1.6, 0),
+			Color = Color3.fromRGB(230, 230, 255),
+			Parent = station,
+		})
+	end
+	local dumbbell = Instance.new("Model")
+	dumbbell.Name = "Dumbbell"
+	local bar = Parts.make({
+		Name = "Bar",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(6.4, 0.45, 0.45),
+		CFrame = at * CFrame.new(0, 2.9, 0),
+		Color = Color3.fromRGB(200, 200, 220),
+		Material = Enum.Material.Metal,
+		Parent = dumbbell,
+	})
+	dumbbell.PrimaryPart = bar
+	for _, x in { -3.2, 3.2 } do
+		Parts.ball({
+			Name = "Rock",
+			Size = Vector3.one * 2.6,
+			CFrame = at * CFrame.new(x, 2.9, 0),
+			Color = Color3.fromRGB(150, 120, 170),
+			Material = Enum.Material.Slate,
+			Parent = dumbbell,
+		})
+		Parts.ball({
+			Name = "Crater",
+			Size = Vector3.one * 0.9,
+			CFrame = at * CFrame.new(x + (if x > 0 then 0.6 else -0.6), 3.5, -0.9),
+			Color = Color3.fromRGB(110, 85, 130),
+			Material = Enum.Material.Slate,
+			Parent = dumbbell,
+		})
+	end
+	dumbbell.Parent = station
+	sign(pad, Strings.Train, 7, Color3.fromRGB(255, 220, 110))
+	station.PrimaryPart = pad
+	station.Parent = base
+end
+
+-- Sklep rękawic w hubie: lada z daszkiem, wielka rękawica na wystawie i podpowiedź "Otwórz".
+local function buildGloveKiosk(parent: Instance)
+	local top = M.PlatformTopY
+	local pos = Vector3.new(0, top, 0) + Config.Shop.KioskOffset
+	local at = CFrame.lookAt(pos, pos + Config.Shop.KioskOffset.Unit)
+	local kiosk = Instance.new("Model")
+	kiosk.Name = "GloveKiosk"
+	local counter = collidable(Parts.make({
+		Name = "Counter",
+		Size = Vector3.new(9, 3, 3),
+		CFrame = at * CFrame.new(0, 1.5, 0),
+		Color = Color3.fromRGB(110, 180, 255),
+		Parent = kiosk,
+	}))
+	Parts.make({
+		Name = "CounterTop",
+		Size = Vector3.new(9.6, 0.4, 3.6),
+		CFrame = at * CFrame.new(0, 3.2, 0),
+		Color = Color3.fromRGB(255, 255, 255),
+		Parent = kiosk,
+	})
+	for _, x in { -4.2, 4.2 } do
+		Parts.make({
+			Name = "Post",
+			Size = Vector3.new(0.5, 5, 0.5),
+			CFrame = at * CFrame.new(x, 5.7, 1.2),
+			Color = Color3.fromRGB(255, 255, 255),
+			Parent = kiosk,
+		})
+	end
+	for i = 0, 4 do
+		Parts.make({
+			Name = "Awning",
+			Size = Vector3.new(1.95, 0.4, 4),
+			CFrame = at * CFrame.new(-3.9 + i * 1.95, 8.3, 0.4) * CFrame.Angles(math.rad(-12), 0, 0),
+			Color = if i % 2 == 0 then Color3.fromRGB(255, 120, 190) else Color3.fromRGB(255, 255, 255),
+			Parent = kiosk,
+		})
+	end
+	-- wielka rękawica na wystawie (klient ją obraca)
+	local glove = GauntletBuilder.build("Crystal")
+	for _, d in glove:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	glove:ScaleTo(3)
+	glove:PivotTo(at * CFrame.new(0, 11.5, 0) * CFrame.Angles(math.pi, 0, 0))
+	glove.Name = "Display"
+	glove:SetAttribute("Spin", true)
+	glove.Parent = kiosk
+	sign(counter, Strings.GloveShop, 13.5, Color3.fromRGB(150, 230, 255))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ShopPrompt"
+	prompt.ActionText = Strings.Open
+	prompt.ObjectText = Strings.GloveShop
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
+	kiosk.PrimaryPart = counter
+	kiosk.Parent = parent
 end
 
 local function buildBase(parent: Instance, index: number): Model
@@ -324,6 +479,8 @@ local function buildBase(parent: Instance, index: number): Model
 	caption.Text = Strings.Collect
 	caption.Parent = billboard
 
+	buildTrainStation(base, frame)
+
 	-- miejsce pojawiania się gracza
 	local spawnPart = Instance.new("Part")
 	spawnPart.Name = "SpawnPoint"
@@ -356,6 +513,7 @@ function MapBuilder.build(): Folder
 	buildPlatform(world)
 	buildBarrier(world)
 	buildCenter(world)
+	buildGloveKiosk(world)
 	local bases = Instance.new("Folder")
 	bases.Name = "Bases"
 	bases.Parent = map

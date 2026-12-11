@@ -12,6 +12,7 @@ local holder: Frame
 function Toast.init(gui: ScreenGui)
 	holder = Theme.new("Frame", {
 		Name = "Toasts",
+		ZIndex = 60,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.12),
 		Size = UDim2.fromScale(0.5, 0.2),

@@ -8,7 +8,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local DataController = {}
 
-local snapshot: Types.DataSnapshot = { Inventory = {}, Stands = {}, StandCount = 0 }
+local snapshot: Types.DataSnapshot = { Inventory = {}, Stands = {}, StandCount = 0, OwnedGauntlets = {}, Index = {} }
 local listeners: { (Types.DataSnapshot) -> () } = {}
 
 function DataController.get(): Types.DataSnapshot

@@ -36,6 +36,8 @@ export type DataSnapshot = {
 	Inventory: { [string]: CreatureEntry },
 	Stands: { [string]: string }, -- indeks stojaka (jako tekst) -> uid stworka
 	StandCount: number,
+	OwnedGauntlets: { [string]: boolean },
+	Index: { [string]: { [string]: boolean } },
 }
 
 export type GauntletDef = {

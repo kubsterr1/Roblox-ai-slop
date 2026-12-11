@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local Economy = require(ReplicatedStorage.Shared.Util.Economy)
 local Theme = require(script.Parent.Theme)
 
 local Hud = {}
@@ -37,7 +38,7 @@ local function coin(parent: Instance): Frame
 	return c
 end
 
-function Hud.init(gui: ScreenGui, onCreatures: () -> ())
+function Hud.init(gui: ScreenGui, onCreatures: () -> (), onShop: () -> ())
 	local left = Theme.new("Frame", {
 		Name = "HudLeft",
 		Position = UDim2.fromScale(0.015, 0.3),
@@ -154,6 +155,147 @@ function Hud.init(gui: ScreenGui, onCreatures: () -> ())
 		Parent = button,
 	})
 	button.Activated:Connect(onCreatures)
+
+	-- przycisk "Sklep" nad "Stworkami"
+	local shop = Theme.new("TextButton", {
+		Name = "ShopButton",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromScale(0.985, 0.865),
+		Size = UDim2.fromScale(0.09, 0.09),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Text = "",
+		Parent = gui,
+	}, {
+		Theme.corner(0.3),
+		Theme.stroke(3),
+		Theme.gradient(Theme.Colors.Blue, Theme.Colors.PanelLight, 135),
+		Theme.new("UISizeConstraint", { MinSize = Vector2.new(56, 56) }),
+	})
+	local icon = Theme.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.4),
+		Size = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Parent = shop,
+	})
+	coin(icon)
+	Theme.label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.96),
+		Size = UDim2.fromScale(0.95, 0.26),
+		Text = Strings.Shop,
+		Parent = shop,
+	})
+	shop.Activated:Connect(onShop)
+
+	-- siła z paskiem postępu treningu (pod zarobkiem)
+	local strength = Theme.new("Frame", {
+		Name = "Strength",
+		Position = UDim2.fromScale(0.03, 1.6),
+		Size = UDim2.fromScale(0.75, 0.62),
+		BackgroundTransparency = 1,
+		Parent = left,
+	})
+	local strengthLabel = Theme.label({
+		Size = UDim2.fromScale(1, 0.62),
+		Text = "",
+		TextColor3 = Theme.Colors.Yellow,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = strength,
+	})
+	local barBack = Theme.new("Frame", {
+		Position = UDim2.fromScale(0, 0.7),
+		Size = UDim2.fromScale(0.85, 0.24),
+		BackgroundColor3 = Theme.Colors.Panel,
+		Parent = strength,
+	}, { Theme.corner(0.5), Theme.stroke(1.5) })
+	local barFill = Theme.new("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Theme.Colors.Yellow,
+		Parent = barBack,
+	}, { Theme.corner(0.5) })
+	local function onStrength()
+		local level = (player:GetAttribute("Strength") :: number?) or 1
+		local xp = (player:GetAttribute("TrainXP") :: number?) or 0
+		strengthLabel.Text = string.format(Strings.Strength, level)
+		local need = Economy.trainXPNeeded(level)
+		barFill.Size = UDim2.fromScale(math.clamp(xp / need, 0, 1), 1)
+	end
+	player:GetAttributeChangedSignal("Strength"):Connect(onStrength)
+	player:GetAttributeChangedSignal("TrainXP"):Connect(onStrength)
+	onStrength()
+end
+
+-- Okienko "Witaj z powrotem" z kasą zarobioną offline.
+function Hud.welcomeBack(gui: ScreenGui, amount: number, seconds: number)
+	local back = Theme.new("TextButton", {
+		Name = "WelcomeBack",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(15, 5, 35),
+		BackgroundTransparency = 0.35,
+		AutoButtonColor = false,
+		Text = "",
+		ZIndex = 40,
+		Parent = gui,
+	})
+	local box = Theme.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.42, 0.42),
+		BackgroundColor3 = Theme.Colors.Panel,
+		Parent = back,
+	}, {
+		Theme.corner(0.08),
+		Theme.stroke(4),
+		Theme.new("UIAspectRatioConstraint", { AspectRatio = 1.5 }),
+	})
+	local scale = Theme.new("UIScale", { Scale = 0.3, Parent = box })
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	Theme.label({
+		Position = UDim2.fromScale(0.05, 0.05),
+		Size = UDim2.fromScale(0.9, 0.18),
+		Text = Strings.WelcomeBack,
+		Parent = box,
+	})
+	local hours = math.floor(seconds / 3600)
+	local minutes = math.floor((seconds % 3600) / 60)
+	Theme.label({
+		Position = UDim2.fromScale(0.08, 0.26),
+		Size = UDim2.fromScale(0.84, 0.12),
+		Text = Strings.WhileAway .. string.format(" (%dh %02dm)", hours, minutes),
+		TextColor3 = Color3.fromRGB(210, 200, 240),
+		Parent = box,
+	})
+	Theme.label({
+		Position = UDim2.fromScale(0.1, 0.4),
+		Size = UDim2.fromScale(0.8, 0.25),
+		Text = "+$" .. Format.short(amount),
+		TextColor3 = Theme.Colors.Green,
+		Parent = box,
+	})
+	local ok = Theme.new("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.92),
+		Size = UDim2.fromScale(0.5, 0.18),
+		BackgroundColor3 = Theme.Colors.GreenDark,
+		Text = "",
+		Parent = box,
+	}, {
+		Theme.corner(0.35),
+		Theme.stroke(3),
+	})
+	Theme.label({
+		Size = UDim2.fromScale(0.9, 0.7),
+		Position = UDim2.fromScale(0.05, 0.15),
+		Text = Strings.Awesome,
+		Parent = ok,
+	})
+	local function close()
+		back:Destroy()
+	end
+	ok.Activated:Connect(close)
+	back.Activated:Connect(close)
 end
 
 return Hud

@@ -219,6 +219,31 @@ Config.Stands = {
 	AngleStep = 14,
 	CollectOffset = 11, -- pole "Zbierz" za miejscem spawnu
 	TickInterval = 1, -- co ile sekund stworki zarabiają
+	PriceBase = 150, -- cena 7. stojaka
+	PriceGrowth = 1.75, -- każdy kolejny droższy o tyle razy
+}
+
+Config.Data = {
+	StoreName = "PlayerData_v1",
+}
+
+Config.Offline = {
+	MaxSeconds = 8 * 3600, -- kasa offline liczy się maks. 8 h
+	Rate = 0.5, -- 50% normalnego zarobku
+	MinSeconds = 60, -- krócej = bez ekranu "Gdy cię nie było"
+}
+
+Config.Training = {
+	XPBase = 12, -- powtórzeń na pierwszy poziom siły
+	XPExponent = 1.3, -- im wyższa siła, tym więcej powtórzeń
+	MaxPerSecond = 8, -- limit kliknięć treningu (serwer)
+	HoldRate = 4, -- powtórzeń na sekundę przy przytrzymaniu
+	StationRadius = 11, -- jak blisko hantli trzeba stać
+	StationOffset = Vector3.new(-11, 0, 6), -- miejsce stanowiska w układzie bazy
+}
+
+Config.Shop = {
+	KioskOffset = Vector3.new(0, 0, 13), -- sklep rękawic w hubie (od środka mapy)
 }
 
 return Config

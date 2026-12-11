@@ -13,6 +13,7 @@ local DataController = require(script.Parent.DataController)
 local RevealScreen = require(script.Parent.Parent.UI.RevealScreen)
 local CreaturesPanel = require(script.Parent.Parent.UI.CreaturesPanel)
 local Hud = require(script.Parent.Parent.UI.Hud)
+local ShopPanel = require(script.Parent.Parent.UI.ShopPanel)
 
 local CreatureController = {}
 
@@ -68,7 +69,7 @@ function CreatureController.init(gui: ScreenGui)
 	DataController.init()
 	RevealScreen.init(gui)
 	CreaturesPanel.init(gui)
-	Hud.init(gui, CreaturesPanel.toggle)
+	Hud.init(gui, CreaturesPanel.toggle, ShopPanel.toggle)
 	DataController.onChanged(CreaturesPanel.setData)
 
 	Remotes.event("Reveal").OnClientEvent:Connect(function(uid: string, entry: Types.CreatureEntry, standIndex: number?)

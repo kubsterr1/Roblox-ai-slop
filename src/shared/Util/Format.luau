@@ -24,7 +24,9 @@ function Format.short(n: number): string
 	elseif n >= 100 then
 		text = string.format("%d%s", math.floor(n), SUFFIXES[i])
 	else
-		text = string.format("%.1f%s", math.floor(n * 10) / 10, SUFFIXES[i])
+		local v = math.floor(n * 10) / 10
+		-- 40.0K -> 40K
+		text = (if v == math.floor(v) then tostring(math.floor(v)) else string.format("%.1f", v)) .. SUFFIXES[i]
 	end
 	return if neg then "-" .. text else text
 end

@@ -21,7 +21,7 @@ local list: ScrollingFrame
 local empty: TextLabel
 local scale: UIScale
 local isOpen = false
-local data: Types.DataSnapshot = { Inventory = {}, Stands = {}, StandCount = 0 }
+local data: Types.DataSnapshot = { Inventory = {}, Stands = {}, StandCount = 0, OwnedGauntlets = {}, Index = {} }
 
 local function standOf(uid: string): number?
 	for key, u in data.Stands do
