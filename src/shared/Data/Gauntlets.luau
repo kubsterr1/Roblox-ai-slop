@@ -1,0 +1,93 @@
+--!strict
+-- Rękawice przyciągania. MaxZone = najdalsza strefa, do której sięgasz.
+
+local Types = require(script.Parent.Parent.Types)
+
+local Gauntlets: { [string]: Types.GauntletDef } = {
+	Starter = {
+		Id = "Starter",
+		Name = "Starter Glove",
+		Order = 1,
+		MaxZone = 1,
+		SpeedMult = 1,
+		Price = 0,
+		BeamColor = Color3.fromRGB(255, 255, 255),
+		BeamColor2 = Color3.fromRGB(180, 230, 255),
+		GloveColor = Color3.fromRGB(245, 245, 255),
+		CoreColor = Color3.fromRGB(120, 220, 255),
+	},
+	Magnet = {
+		Id = "Magnet",
+		Name = "Magnet Glove",
+		Order = 2,
+		MaxZone = 1,
+		SpeedMult = 1.35,
+		Price = 250,
+		BeamColor = Color3.fromRGB(80, 160, 255),
+		BeamColor2 = Color3.fromRGB(255, 80, 90),
+		GloveColor = Color3.fromRGB(60, 120, 230),
+		CoreColor = Color3.fromRGB(255, 90, 100),
+	},
+	Crystal = {
+		Id = "Crystal",
+		Name = "Crystal Gauntlet",
+		Order = 3,
+		MaxZone = 2,
+		SpeedMult = 1.5,
+		Price = 2500,
+		BeamColor = Color3.fromRGB(140, 255, 240),
+		BeamColor2 = Color3.fromRGB(200, 150, 255),
+		GloveColor = Color3.fromRGB(150, 240, 255),
+		CoreColor = Color3.fromRGB(220, 160, 255),
+	},
+	Lava = {
+		Id = "Lava",
+		Name = "Lava Gauntlet",
+		Order = 4,
+		MaxZone = 3,
+		SpeedMult = 1.7,
+		Price = 40000,
+		BeamColor = Color3.fromRGB(255, 120, 30),
+		BeamColor2 = Color3.fromRGB(255, 230, 80),
+		GloveColor = Color3.fromRGB(70, 40, 40),
+		CoreColor = Color3.fromRGB(255, 110, 20),
+	},
+	Storm = {
+		Id = "Storm",
+		Name = "Storm Gauntlet",
+		Order = 5,
+		MaxZone = 4,
+		SpeedMult = 1.9,
+		Price = 600000,
+		BeamColor = Color3.fromRGB(255, 255, 120),
+		BeamColor2 = Color3.fromRGB(120, 180, 255),
+		GloveColor = Color3.fromRGB(60, 70, 110),
+		CoreColor = Color3.fromRGB(255, 250, 120),
+	},
+	Star = {
+		Id = "Star",
+		Name = "Star Gauntlet",
+		Order = 6,
+		MaxZone = 5,
+		SpeedMult = 2.1,
+		Price = 9000000,
+		BeamColor = Color3.fromRGB(255, 220, 255),
+		BeamColor2 = Color3.fromRGB(255, 240, 150),
+		GloveColor = Color3.fromRGB(40, 30, 80),
+		CoreColor = Color3.fromRGB(255, 240, 160),
+	},
+	Gravity = {
+		Id = "Gravity",
+		Name = "Gravity Gauntlet",
+		Order = 7,
+		MaxZone = 5,
+		SpeedMult = 3,
+		Price = 0, -- zdobywana grą, nie kupowana
+		BeamColor = Color3.fromRGB(120, 60, 255),
+		BeamColor2 = Color3.fromRGB(0, 255, 220),
+		GloveColor = Color3.fromRGB(25, 20, 40),
+		CoreColor = Color3.fromRGB(0, 255, 220),
+	},
+}
+
+return Gauntlets

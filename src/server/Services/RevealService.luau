@@ -1,0 +1,84 @@
+--!strict
+-- Kula na piedestale i jej pękanie. (Kamień 2: losowanie stworka po pęknięciu.)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local BodyBuilder = require(ReplicatedStorage.Shared.Builders.BodyBuilder)
+local BaseService = require(script.Parent.BaseService)
+local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
+
+type OrbState = {
+	Model: Model,
+	Rarity: string,
+	Kind: string,
+	Cracks: number,
+	Needed: number,
+}
+
+local RevealService = {}
+
+local orbs: { [Player]: OrbState } = {}
+local crackLimiter = RateLimiter.new(Config.Orb.CrackMaxPerSecond)
+
+function RevealService.hasOrb(player: Player): boolean
+	return orbs[player] ~= nil
+end
+
+function RevealService.placeOrb(player: Player, rarity: string, kind: string, colorIndex: number)
+	local base = BaseService.getBase(player)
+	if not base or orbs[player] then
+		return
+	end
+	local model = BodyBuilder.buildOrb(rarity, kind, colorIndex)
+	model:PivotTo(base.OrbSpot.CFrame)
+	local needed = Config.Orb.CrackClicks[rarity] or 3
+	model:SetAttribute("OwnerId", player.UserId)
+	model:SetAttribute("Rarity", rarity)
+	model:SetAttribute("Cracks", 0)
+	model:SetAttribute("Needed", needed)
+	model.Parent = base.Model
+	orbs[player] = { Model = model, Rarity = rarity, Kind = kind, Cracks = 0, Needed = needed }
+end
+
+local function onCrack(player: Player)
+	if not crackLimiter:check(player) then
+		return
+	end
+	local orb = orbs[player]
+	if not orb then
+		return
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local pos = orb.Model:GetPivot().Position
+	if (root.Position - pos).Magnitude > Config.Orb.CrackMaxDistance then
+		return
+	end
+	orb.Cracks += 1
+	orb.Model:SetAttribute("Cracks", orb.Cracks)
+	if orb.Cracks >= orb.Needed then
+		orbs[player] = nil
+		orb.Model:Destroy()
+		Remotes.event("OrbCracked"):FireAllClients(pos, orb.Rarity, player.UserId)
+	end
+end
+
+function RevealService.start()
+	Remotes.event("CrackOrb").OnServerEvent:Connect(onCrack)
+	Players.PlayerRemoving:Connect(function(player)
+		local orb = orbs[player]
+		if orb then
+			orb.Model:Destroy()
+			orbs[player] = nil
+		end
+		crackLimiter:remove(player)
+	end)
+end
+
+return RevealService

@@ -1,0 +1,465 @@
+--!strict
+-- Efekty: wiązka z rękawicy do ciała, ręka celuje w ciało, kula ląduje i pęka, drgania kamery.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local Gauntlets = require(ReplicatedStorage.Shared.Data.Gauntlets)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Parts = require(ReplicatedStorage.Shared.Builders.Parts)
+local BodyController = require(script.Parent.BodyController)
+local PullController = require(script.Parent.PullController)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local Toast = require(script.Parent.Parent.UI.Toast)
+
+local EffectsController = {}
+
+local localPlayer = Players.LocalPlayer
+
+type BeamFx = {
+	Beams: { Beam },
+	Emitter: ParticleEmitter?,
+	Origin: Attachment,
+}
+local beams: { [string]: BeamFx } = {}
+local fxFolder: Folder
+
+local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
+
+-- Drgania kamery --------------------------------------------------------------
+local shakeUntil = 0
+local shakePower = 0
+function EffectsController.shake(power: number, duration: number)
+	shakePower = math.max(shakePower, power)
+	shakeUntil = math.max(shakeUntil, os.clock() + duration)
+end
+
+local function getOrigin(userId: number): Attachment?
+	local player = Players:GetPlayerByUserId(userId)
+	local character = player and player.Character
+	local glove = character and character:FindFirstChild("Gauntlet")
+	local palm = glove and glove:FindFirstChild("Palm")
+	local origin = palm and palm:FindFirstChild("BeamOrigin")
+	if origin and origin:IsA("Attachment") then
+		return origin
+	end
+	return nil
+end
+
+local function makeBeam(origin: Attachment, target: Attachment, gloveId: string): BeamFx
+	local def = Gauntlets[gloveId] or Gauntlets.Starter
+	local outer = Instance.new("Beam")
+	outer.Name = "PullBeamOuter"
+	outer.Attachment0 = origin
+	outer.Attachment1 = target
+	outer.Color = ColorSequence.new(def.BeamColor2, def.BeamColor)
+	outer.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.2),
+		NumberSequenceKeypoint.new(0.5, 0.45),
+		NumberSequenceKeypoint.new(1, 0.2),
+	})
+	outer.Width0 = 1.6
+	outer.Width1 = 4
+	outer.LightEmission = 1
+	outer.LightInfluence = 0
+	outer.FaceCamera = true
+	outer.Segments = 24
+	outer.Texture = SPARKLE
+	outer.TextureMode = Enum.TextureMode.Wrap
+	outer.TextureLength = 3
+	outer.TextureSpeed = -2.5
+	outer.Parent = fxFolder
+
+	local core = Instance.new("Beam")
+	core.Name = "PullBeamCore"
+	core.Attachment0 = origin
+	core.Attachment1 = target
+	core.Color = ColorSequence.new(Color3.new(1, 1, 1), def.BeamColor)
+	core.Transparency = NumberSequence.new(0)
+	core.Width0 = 0.4
+	core.Width1 = 1.2
+	core.LightEmission = 1
+	core.LightInfluence = 0
+	core.FaceCamera = true
+	core.Segments = 24
+	core.Parent = fxFolder
+
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "HandSparkles"
+	emitter.Texture = SPARKLE
+	emitter.Color = ColorSequence.new(def.BeamColor, def.BeamColor2)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.6),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Lifetime = NumberRange.new(0.3, 0.6)
+	emitter.Rate = 40
+	emitter.Speed = NumberRange.new(3, 6)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Parent = origin
+
+	return { Beams = { outer, core }, Emitter = emitter, Origin = origin }
+end
+
+local function removeBeam(id: string)
+	local fx = beams[id]
+	if fx then
+		for _, b in fx.Beams do
+			b:Destroy()
+		end
+		if fx.Emitter then
+			fx.Emitter:Destroy()
+		end
+		beams[id] = nil
+	end
+end
+
+local function updateBeams()
+	local clock = os.clock()
+	local seen: { [string]: boolean } = {}
+	for id, v in BodyController.all() do
+		local state = v.Data:GetAttribute("State")
+		if state == "Pulling" then
+			local pullerId = v.Data:GetAttribute("PullerId") :: number
+			local origin = getOrigin(pullerId)
+			local core = v.Model.PrimaryPart
+			local target = core and core:FindFirstChild("BeamTarget") :: Attachment?
+			if origin and target then
+				seen[id] = true
+				local fx = beams[id]
+				if fx and fx.Origin ~= origin then
+					removeBeam(id)
+					fx = nil
+				end
+				if not fx then
+					local puller = Players:GetPlayerByUserId(pullerId)
+					local gloveId = puller and puller:GetAttribute("Gauntlet") :: string? or "Starter"
+					fx = makeBeam(origin, target, gloveId or "Starter")
+					beams[id] = fx
+				end
+				-- "żywa" wiązka: faluje
+				local f = fx :: BeamFx
+				local wobble = if PullController.getBodyId() == id and not PullController.inZone() then 4 else 1.5
+				for _, b in f.Beams do
+					b.CurveSize0 = math.sin(clock * 7) * wobble
+					b.CurveSize1 = math.cos(clock * 5.3) * wobble
+				end
+			end
+		end
+	end
+	for id in beams do
+		if not seen[id] then
+			removeBeam(id)
+		end
+	end
+end
+
+-- Ręka celuje w ciało ------------------------------------------------------------
+local function aimArm(character: Model, target: Vector3)
+	local upperArm = character:FindFirstChild("RightUpperArm")
+	local joint = upperArm and upperArm:FindFirstChild("RightShoulder")
+	if not joint then
+		local torso = character:FindFirstChild("Torso")
+		joint = torso and torso:FindFirstChild("Right Shoulder")
+	end
+	if not joint or not joint:IsA("Motor6D") or not joint.Part0 then
+		return
+	end
+	local j = (joint.Part0 :: BasePart).CFrame * joint.C0
+	local worldDir = (target - j.Position)
+	if worldDir.Magnitude < 0.1 then
+		return
+	end
+	local d = j:VectorToObjectSpace(worldDir.Unit)
+	local a = joint.C1:VectorToObjectSpace(Vector3.new(0, -1, 0))
+	joint.Transform = CFrame.fromRotationBetweenVectors(a, d)
+end
+
+local function updateArms()
+	for _, v in BodyController.all() do
+		if v.Data:GetAttribute("State") == "Pulling" then
+			local puller = Players:GetPlayerByUserId(v.Data:GetAttribute("PullerId") :: number)
+			local character = puller and puller.Character
+			if character then
+				aimArm(character, v.Model:GetPivot().Position)
+			end
+		end
+	end
+end
+
+-- Postać obraca się do ciągniętego ciała
+local function faceTarget(dt: number)
+	local character = localPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not humanoid or not root then
+		return
+	end
+	local id = PullController.getBodyId()
+	local v = if id then BodyController.get(id) else nil
+	if not v then
+		humanoid.AutoRotate = true
+		return
+	end
+	humanoid.AutoRotate = false
+	local target = v.Model:GetPivot().Position
+	local flat = Vector3.new(target.X, root.Position.Y, target.Z)
+	if (flat - root.Position).Magnitude > 0.5 then
+		local goal = CFrame.lookAt(root.Position, flat)
+		root.CFrame = root.CFrame:Lerp(goal, math.min(1, dt * 10))
+	end
+end
+
+-- Kula: lądowanie, klikanie, pęknięcie -------------------------------------------
+local function burst(pos: Vector3, color: Color3, count: number, speed: number, size: number)
+	local holder = Parts.make({
+		Name = "Burst",
+		Size = Vector3.one,
+		CFrame = CFrame.new(pos),
+		Transparency = 1,
+		Parent = fxFolder,
+	})
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SPARKLE
+	e.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	e.Lifetime = NumberRange.new(0.5, 1)
+	e.Speed = NumberRange.new(speed * 0.5, speed)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Drag = 3
+	e.Rate = 0
+	e.Parent = holder
+	e:Emit(count)
+	task.delay(1.5, function()
+		holder:Destroy()
+	end)
+end
+
+local CONFETTI_COLORS = {
+	Color3.fromRGB(255, 90, 160),
+	Color3.fromRGB(90, 200, 255),
+	Color3.fromRGB(255, 230, 80),
+	Color3.fromRGB(120, 255, 140),
+	Color3.fromRGB(200, 120, 255),
+}
+
+local function confetti(pos: Vector3, count: number)
+	local rng = Random.new()
+	for _ = 1, count do
+		local c = CONFETTI_COLORS[rng:NextInteger(1, #CONFETTI_COLORS)]
+		local p = Parts.make({
+			Name = "Confetti",
+			Size = Vector3.new(0.5, 0.08, 0.3),
+			CFrame = CFrame.new(pos) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0),
+			Color = c,
+			Material = Enum.Material.Neon,
+			Parent = fxFolder,
+		})
+		local vel = rng:NextUnitVector() * rng:NextNumber(10, 22) + Vector3.new(0, 14, 0)
+		local spin = rng:NextUnitVector() * 8
+		local t0 = os.clock()
+		local conn
+		conn = RunService.PreRender:Connect(function(dt)
+			local age = os.clock() - t0
+			if age > 1.6 then
+				conn:Disconnect()
+				p:Destroy()
+				return
+			end
+			vel += Vector3.new(0, -30, 0) * dt
+			vel *= 1 - math.min(1, dt * 1.5)
+			p.CFrame = (p.CFrame + vel * dt) * CFrame.Angles(spin.X * dt, spin.Y * dt, spin.Z * dt)
+			p.Transparency = math.clamp((age - 1.1) / 0.5, 0, 1)
+		end)
+	end
+end
+
+local function shockwave(pos: Vector3, color: Color3, maxSize: number)
+	local ring = Parts.cylinderY({
+		Name = "Shockwave",
+		Size = Vector3.new(1, 0.3, 1),
+		CFrame = CFrame.new(pos),
+		Color = color,
+		Material = Enum.Material.Neon,
+		Transparency = 0.2,
+		Parent = fxFolder,
+	})
+	local goal = { Size = Vector3.new(0.3, maxSize, maxSize), Transparency = 1 }
+	local tween = TweenService:Create(ring, TweenInfo.new(0.5, Enum.EasingStyle.Quad), goal)
+	tween:Play()
+	tween.Completed:Once(function()
+		ring:Destroy()
+	end)
+end
+
+local function flash(pos: Vector3, color: Color3, size: number)
+	local ball = Parts.ball({
+		Name = "Flash",
+		Size = Vector3.one * size * 0.5,
+		CFrame = CFrame.new(pos),
+		Color = color,
+		Material = Enum.Material.Neon,
+		Transparency = 0.1,
+		Parent = fxFolder,
+	})
+	local tween = TweenService:Create(
+		ball,
+		TweenInfo.new(0.4, Enum.EasingStyle.Quad),
+		{ Size = Vector3.one * size * 2, Transparency = 1 }
+	)
+	tween:Play()
+	tween.Completed:Once(function()
+		ball:Destroy()
+	end)
+end
+
+local function orbLabel(orb: Model): BillboardGui?
+	local glass = orb:FindFirstChild("Glass") :: BasePart?
+	if not glass then
+		return nil
+	end
+	local gui = Theme.new("BillboardGui", {
+		Name = "CrackLabel",
+		Size = UDim2.fromOffset(200, 70),
+		StudsOffsetWorldSpace = Vector3.new(0, Config.Orb.Size * 0.9, 0),
+		AlwaysOnTop = true,
+		LightInfluence = 0,
+		Adornee = glass,
+		Parent = orb,
+	})
+	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	Theme.label({
+		Name = "Text",
+		Size = UDim2.fromScale(1, 0.55),
+		Text = if touch then Strings.TapToCrack else Strings.ClickToCrack,
+		Parent = gui,
+	})
+	Theme.label({
+		Name = "Dots",
+		Position = UDim2.fromScale(0, 0.55),
+		Size = UDim2.fromScale(1, 0.45),
+		Text = "",
+		TextColor3 = Theme.Colors.Yellow,
+		Parent = gui,
+	})
+	return gui
+end
+
+local function dotsText(cracks: number, needed: number): string
+	return string.rep("●", cracks) .. string.rep("○", math.max(0, needed - cracks))
+end
+
+local function watchOrb(orb: Model)
+	local rarity = orb:GetAttribute("Rarity") :: string? or "Common"
+	local color = Config.RarityColors[rarity] or Color3.new(1, 1, 1)
+	local pos = orb:GetPivot().Position
+	-- lądowanie
+	burst(pos, color, 30, 18, 1)
+	shockwave(pos - Vector3.new(0, Config.Orb.Size / 2, 0), color, 22)
+	local mine = orb:GetAttribute("OwnerId") == localPlayer.UserId
+	if mine then
+		EffectsController.shake(0.35, 0.25)
+	end
+	local label = if mine then orbLabel(orb) else nil
+	local function refresh()
+		local cracks = orb:GetAttribute("Cracks") :: number? or 0
+		local needed = orb:GetAttribute("Needed") :: number? or 3
+		if label then
+			local dots = label:FindFirstChild("Dots") :: TextLabel?
+			if dots then
+				dots.Text = dotsText(cracks, needed)
+			end
+		end
+	end
+	refresh()
+	-- każde kliknięcie: kula się ściska i sypie iskrami
+	local current = 1
+	orb:GetAttributeChangedSignal("Cracks"):Connect(function()
+		refresh()
+		burst(orb:GetPivot().Position, color, 10, 12, 0.6)
+		local t0 = os.clock()
+		local conn
+		conn = RunService.PreRender:Connect(function()
+			if not orb.Parent then
+				conn:Disconnect()
+				return
+			end
+			local a = (os.clock() - t0) / 0.18
+			local s = if a >= 1 then 1 else 1 - math.sin(a * math.pi) * 0.18
+			if math.abs(s - current) > 0.001 then
+				orb:ScaleTo(s)
+				current = s
+			end
+			if a >= 1 then
+				conn:Disconnect()
+			end
+		end)
+	end)
+end
+
+local function onOrbCracked(pos: Vector3, rarity: string, userId: number)
+	local color = Config.RarityColors[rarity] or Color3.new(1, 1, 1)
+	flash(pos, color, 8)
+	burst(pos, color, 70, 30, 1.4)
+	confetti(pos, 40)
+	shockwave(pos, color, 30)
+	if userId == localPlayer.UserId then
+		EffectsController.shake(0.6, 0.35)
+		Toast.show(Strings.Rarity[rarity] .. "!", color)
+	end
+end
+
+function EffectsController.init()
+	fxFolder = Instance.new("Folder")
+	fxFolder.Name = "ClientFx"
+	fxFolder.Parent = Workspace
+
+	RunService.PreRender:Connect(function(dt)
+		updateBeams()
+		faceTarget(dt)
+		-- drgania kamery
+		local character = localPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			if os.clock() < shakeUntil then
+				local r = Random.new()
+				humanoid.CameraOffset = r:NextUnitVector() * shakePower
+			else
+				shakePower = 0
+				humanoid.CameraOffset = Vector3.zero
+			end
+		end
+	end)
+	RunService.PreSimulation:Connect(updateArms)
+
+	PullController.onEnded(function(reason)
+		if reason == "Success" then
+			EffectsController.shake(0.25, 0.2)
+		end
+	end)
+
+	Workspace.DescendantAdded:Connect(function(inst)
+		if inst:IsA("Model") and inst.Name == "Orb" then
+			task.defer(watchOrb, inst)
+		end
+	end)
+	Remotes.event("OrbCracked").OnClientEvent:Connect(onOrbCracked)
+	Remotes.event("Notify").OnClientEvent:Connect(function(text: string)
+		if typeof(text) == "string" then
+			Toast.show(text)
+		end
+	end)
+end
+
+return EffectsController

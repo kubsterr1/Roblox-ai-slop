@@ -1,8 +1,27 @@
 --!strict
--- Punkt startowy serwera. Ładuje moduły z tego folderu.
+-- Punkt startowy serwera: buduje świat i uruchamia serwisy (kolejność ma znaczenie).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+local Atmosphere = require(script.World.Atmosphere)
+local MapBuilder = require(script.World.MapBuilder)
+local DataService = require(script.Services.DataService)
+local BaseService = require(script.Services.BaseService)
+local SpawnService = require(script.Services.SpawnService)
+local RevealService = require(script.Services.RevealService)
+local PullService = require(script.Services.PullService)
+
+Remotes.init()
+Atmosphere.apply()
+MapBuilder.build()
+
+DataService.start()
+BaseService.start()
+SpawnService.start()
+RevealService.start()
+PullService.start()
 
 print(`[Server] {Config.GAME_NAME} v{Config.VERSION} uruchomiony`)

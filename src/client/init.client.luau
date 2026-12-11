@@ -1,9 +1,31 @@
 --!strict
--- Punkt startowy klienta (działa u każdego gracza).
+-- Punkt startowy klienta: tworzy główne UI i uruchamia kontrolery.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
-print(`[Client] Cześć {Players.LocalPlayer.Name}! {Config.GAME_NAME} v{Config.VERSION}`)
+local Toast = require(script.UI.Toast)
+local SkyController = require(script.Controllers.SkyController)
+local PullController = require(script.Controllers.PullController)
+local BodyController = require(script.Controllers.BodyController)
+local InputController = require(script.Controllers.InputController)
+local EffectsController = require(script.Controllers.EffectsController)
+
+local player = Players.LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.Name = "MainGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+Toast.init(gui)
+SkyController.init()
+PullController.init(gui)
+BodyController.init()
+InputController.init(gui)
+EffectsController.init()
+
+print(`[Client] {Config.GAME_NAME} v{Config.VERSION}`)
