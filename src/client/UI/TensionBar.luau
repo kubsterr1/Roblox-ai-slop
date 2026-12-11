@@ -122,11 +122,11 @@ function TensionBar.init(gui: ScreenGui, onCancel: () -> ())
 	})
 	hint = Theme.label({
 		Name = "Hint",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.fromScale(-0.1, 0.5),
-		Size = UDim2.fromScale(2.4, 0.09),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, -0.01),
+		Size = UDim2.fromScale(2.6, 0.07),
 		Text = Strings.KeepInGreen,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = root,
 	})
 

@@ -68,7 +68,7 @@ local function buildPlatform(parent: Instance)
 		Parts.ball({
 			Name = "UnderRock",
 			Size = Vector3.one * (M.PlatformRadius * 0.85),
-			CFrame = CFrame.new(math.cos(a) * r, top - 45, math.sin(a) * r),
+			CFrame = CFrame.new(math.cos(a) * r, top - 64, math.sin(a) * r),
 			Color = rock,
 			Material = Enum.Material.Slate,
 			Parent = parent,
@@ -77,7 +77,7 @@ local function buildPlatform(parent: Instance)
 	Parts.ball({
 		Name = "UnderCore",
 		Size = Vector3.one * (M.PlatformRadius * 1.1),
-		CFrame = CFrame.new(0, top - 80, 0),
+		CFrame = CFrame.new(0, top - 100, 0),
 		Color = Color3.fromRGB(110, 80, 170),
 		Material = Enum.Material.Slate,
 		Parent = parent,

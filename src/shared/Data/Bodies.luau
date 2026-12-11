@@ -6,8 +6,8 @@ local Types = require(script.Parent.Parent.Types)
 local Bodies: { [string]: Types.BodyKindDef } = {
 	Asteroid = {
 		Id = "Asteroid",
-		MinSize = 7,
-		MaxSize = 12,
+		MinSize = 10,
+		MaxSize = 16,
 		Palette = {
 			Color3.fromRGB(150, 120, 255),
 			Color3.fromRGB(255, 140, 190),

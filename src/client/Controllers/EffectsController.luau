@@ -161,36 +161,61 @@ local function updateBeams()
 	end
 end
 
--- Ręka celuje w ciało ------------------------------------------------------------
-local function aimArm(character: Model, target: Vector3)
+-- Ręka celuje w ciało (IKControl działa z nowymi stawami AnimationConstraint) --------
+local aimed: { [Model]: IKControl } = {}
+
+local function setAim(character: Model, target: Attachment?)
+	local ik = aimed[character]
+	if not target then
+		if ik then
+			ik:Destroy()
+			aimed[character] = nil
+		end
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local upperArm = character:FindFirstChild("RightUpperArm")
-	local joint = upperArm and upperArm:FindFirstChild("RightShoulder")
-	if not joint then
-		local torso = character:FindFirstChild("Torso")
-		joint = torso and torso:FindFirstChild("Right Shoulder")
+	local hand = character:FindFirstChild("RightHand")
+	if not humanoid or not upperArm or not hand then
+		return -- R6: bez celowania
 	end
-	if not joint or not joint:IsA("Motor6D") or not joint.Part0 then
-		return
+	if not ik or not ik.Parent then
+		ik = Instance.new("IKControl")
+		ik.Name = "PullAim"
+		ik.Type = Enum.IKControlType.Position
+		ik.ChainRoot = upperArm
+		ik.EndEffector = hand
+		ik.SmoothTime = 0.08
+		ik.Weight = 1
+		ik.Parent = humanoid
+		aimed[character] = ik
 	end
-	local j = (joint.Part0 :: BasePart).CFrame * joint.C0
-	local worldDir = (target - j.Position)
-	if worldDir.Magnitude < 0.1 then
-		return
+	local current = ik :: IKControl
+	if current.Target ~= target then
+		current.Target = target
 	end
-	local d = j:VectorToObjectSpace(worldDir.Unit)
-	local a = joint.C1:VectorToObjectSpace(Vector3.new(0, -1, 0))
-	joint.Transform = CFrame.fromRotationBetweenVectors(a, d)
 end
 
 local function updateArms()
+	local wanted: { [Model]: Attachment } = {}
 	for _, v in BodyController.all() do
 		if v.Data:GetAttribute("State") == "Pulling" then
 			local puller = Players:GetPlayerByUserId(v.Data:GetAttribute("PullerId") :: number)
 			local character = puller and puller.Character
-			if character then
-				aimArm(character, v.Model:GetPivot().Position)
+			local core = v.Model.PrimaryPart
+			local target = core and core:FindFirstChild("BeamTarget") :: Attachment?
+			if character and target then
+				wanted[character] = target
 			end
 		end
+	end
+	for character in aimed do
+		if not wanted[character] then
+			setAim(character, nil)
+		end
+	end
+	for character, target in wanted do
+		setAim(character, target)
 	end
 end
 
@@ -441,7 +466,7 @@ function EffectsController.init()
 			end
 		end
 	end)
-	RunService.PreSimulation:Connect(updateArms)
+	RunService.PreRender:Connect(updateArms)
 
 	PullController.onEnded(function(reason)
 		if reason == "Success" then

@@ -21,6 +21,16 @@ Config.RarityColors = {
 	Secret = Color3.fromRGB(30, 20, 45),
 } :: { [string]: Color3 }
 
+-- Niebo: skybox z mgławicą (darmowy, z Creator Store: "Sweet Mystery Galaxy Skybox", id 122161496973657)
+Config.Sky = {
+	Bk = "rbxassetid://107264897520277",
+	Dn = "rbxassetid://135637946277638",
+	Ft = "rbxassetid://135705252786048",
+	Lf = "rbxassetid://119667604517747",
+	Rt = "rbxassetid://75904303027092",
+	Up = "rbxassetid://97011146822716",
+}
+
 -- Mapa ----------------------------------------------------------------------
 Config.Map = {
 	PlatformRadius = 120, -- promień okrągłej platformy (studs)
@@ -100,7 +110,7 @@ Config.Spawn = {
 	Interval = 2.5, -- co ile sekund próbujemy dorzucić nowe ciało
 	OwnerLockTime = 5, -- przez tyle sekund tylko właściciel może ciągnąć
 	Lifetime = 90, -- po tylu sekundach nieruszane ciało znika
-	OrbitSpeedDeg = 2.5, -- jak szybko ciała dryfują po okręgu (stopnie/s)
+	OrbitSpeedDeg = 0.12, -- jak szybko ciała dryfują po okręgu (stopnie/s)
 	BobAmplitude = 2.5, -- unoszenie się góra-dół (studs)
 }
 
@@ -118,6 +128,7 @@ Config.Pull = {
 	ZoneRetargetMin = 0.7, -- co ile sekund pole wybiera nowy cel (min)
 	ZoneRetargetMax = 1.8,
 	ProgressStart = 0.25, -- postęp na starcie
+	GraceTime = 1.2, -- przez tyle sekund na starcie postęp nie spada
 	ProgressGain = 0.2, -- postęp/s, gdy wskaźnik jest w polu (przy sile 1)
 	ProgressGainPerStrength = 0.003,
 	ProgressLoss = 0.11, -- utrata postępu/s poza polem
@@ -128,6 +139,7 @@ Config.Pull = {
 	PullerWalkSpeed = 6, -- prędkość chodzenia w trakcie ciągnięcia
 	RequestCooldown = 0.25,
 	InputMaxPerSecond = 30,
+	InputSlack = 0.04, -- zapas ruchu wskaźnika między pakietami
 }
 
 -- Waga ciała według rzadkości: wyższa = szybsze i bardziej nerwowe zielone pole.

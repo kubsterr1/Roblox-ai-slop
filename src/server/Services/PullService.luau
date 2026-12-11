@@ -30,6 +30,8 @@ type Active = {
 	AttrTimer: number,
 	Gain: number,
 	Weight: number,
+	StartTime: number,
+	LastInputTime: number,
 }
 
 local PullService = {}
@@ -218,22 +220,32 @@ local function onRequest(player: Player, bodyId: unknown)
 		AttrTimer = 0,
 		Gain = gain,
 		Weight = weight,
+		StartTime = tNow,
+		LastInputTime = tNow,
 	}
 	humanoid.WalkSpeed = P.PullerWalkSpeed
 	sendState(player, active[player])
 end
 
-local function onInput(player: Player, holding: unknown)
-	if typeof(holding) ~= "boolean" then
+-- Klient wysyła pozycję wskaźnika. Serwer pozwala mu ruszyć się najwyżej tyle,
+-- ile pozwala fizyka paska (MaxSpeed) + mały zapas na nierówne pakiety.
+local function onInput(player: Player, value: unknown)
+	if typeof(value) ~= "number" or value ~= value then
 		return
 	end
 	if not inputLimiter:check(player) then
 		return
 	end
 	local a = active[player]
-	if a then
-		a.Sim.Holding = holding
+	if not a then
+		return
 	end
+	local tNow = now()
+	local elapsed = math.min(tNow - a.LastInputTime, 0.5)
+	a.LastInputTime = tNow
+	local s = a.Sim
+	local maxMove = P.MaxSpeed * elapsed + P.InputSlack
+	s.Indicator = math.clamp(math.clamp(value, 0, 1), s.Indicator - maxMove, s.Indicator + maxMove)
 end
 
 local function step(dt: number)
@@ -245,7 +257,6 @@ local function step(dt: number)
 			continue
 		end
 		local s = a.Sim
-		PullSim.stepIndicator(s, dt)
 		PullSim.stepZone(s, dt)
 		if tNow >= a.NextRetarget then
 			PullSim.retarget(s, a.Rng)
@@ -254,7 +265,7 @@ local function step(dt: number)
 		end
 		if PullSim.inZone(s) then
 			s.Progress = math.min(1, s.Progress + a.Gain * dt)
-		else
+		elseif tNow - a.StartTime > P.GraceTime then
 			s.Progress = math.max(0, s.Progress - P.ProgressLoss * dt)
 		end
 

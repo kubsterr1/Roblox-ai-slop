@@ -19,13 +19,6 @@ local PLANETS = {
 	{ dir = Vector3.new(0.2, -0.4, 1), dist = 1500, size = 260, color = Color3.fromRGB(190, 130, 255), ring = false },
 }
 
-local NEBULAE = {
-	{ dir = Vector3.new(1, 0.2, -0.5), color = Color3.fromRGB(255, 80, 180) },
-	{ dir = Vector3.new(-1, 0.3, -0.2), color = Color3.fromRGB(80, 160, 255) },
-	{ dir = Vector3.new(0, 0.6, 1), color = Color3.fromRGB(170, 90, 255) },
-	{ dir = Vector3.new(0.5, -0.3, 0.8), color = Color3.fromRGB(80, 255, 220) },
-}
-
 local decos: { Deco } = {}
 
 function SkyController.init()
@@ -68,22 +61,6 @@ function SkyController.init()
 		model.PrimaryPart = core
 		model.Parent = folder
 		table.insert(decos, { Model = model, Spin = 0.01 })
-	end
-
-	for _, info in NEBULAE do
-		local base = info.dir.Unit * 2600
-		for i = 1, 4 do
-			local offset = Vector3.new(math.sin(i * 1.7), math.cos(i * 2.3), math.sin(i * 0.9)) * 260
-			Parts.ball({
-				Name = "Nebula",
-				Size = Vector3.one * (700 - i * 90),
-				CFrame = CFrame.new(base + offset),
-				Color = info.color,
-				Material = Enum.Material.Neon,
-				Transparency = 0.86,
-				Parent = folder,
-			})
-		end
 	end
 
 	RunService.PreRender:Connect(function(dt)

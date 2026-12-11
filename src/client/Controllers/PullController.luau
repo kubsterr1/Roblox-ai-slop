@@ -1,6 +1,10 @@
 --!strict
--- Pasek napięcia u klienta: lokalny podgląd (płynny) + korekta stanem z serwera.
+-- Pasek napięcia u klienta.
+-- Wskaźnik liczy klient (reaguje od razu, bez opóźnienia sieci) i wysyła jego pozycję 20×/s.
+-- Serwer sprawdza, czy wskaźnik nie ruszył się szybciej niż pozwala fizyka, i sam liczy
+-- zielone pole oraz postęp (serwer decyduje o wyniku).
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -14,6 +18,9 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 
 local PullController = {}
 
+local IS_STUDIO = RunService:IsStudio()
+local SEND_INTERVAL = 1 / 20
+
 local sim: Types.PullSimState? = nil
 local bodyId: string? = nil
 local serverProgress = 0
@@ -21,6 +28,9 @@ local displayProgress = 0
 local holding = false
 local pendingRequest: number? = nil
 local successCount = 0
+local sendTimer = 0
+-- ciała, których ciągnięcie już się skończyło (spóźnione pakiety PullState są ignorowane)
+local finished: { [string]: boolean } = {}
 
 local endedListeners: { (reason: string, id: string) -> () } = {}
 
@@ -49,14 +59,10 @@ function PullController.onEnded(fn: (reason: string, id: string) -> ())
 end
 
 function PullController.setHolding(value: boolean)
-	if holding == value then
-		return
-	end
 	holding = value
 	if sim then
 		sim.Holding = value
 	end
-	Remotes.event("PullInput"):FireServer(value)
 end
 
 function PullController.request(id: string, holdNow: boolean)
@@ -64,11 +70,8 @@ function PullController.request(id: string, holdNow: boolean)
 		return
 	end
 	pendingRequest = os.clock()
+	holding = holdNow
 	Remotes.event("RequestPull"):FireServer(id)
-	holding = false
-	if holdNow then
-		PullController.setHolding(true)
-	end
 end
 
 function PullController.cancel()
@@ -81,10 +84,14 @@ local function onState(packet: Types.PullStatePacket)
 	if typeof(packet) ~= "table" then
 		return
 	end
+	if finished[packet.BodyId] then
+		return
+	end
 	if not sim or bodyId ~= packet.BodyId then
 		-- nowe ciągnięcie
 		bodyId = packet.BodyId
 		pendingRequest = nil
+		sendTimer = 0
 		sim = {
 			Indicator = packet.Indicator,
 			Velocity = packet.Velocity,
@@ -101,12 +108,16 @@ local function onState(packet: Types.PullStatePacket)
 		return
 	end
 	local s = sim :: Types.PullSimState
-	-- delikatna korekta w stronę serwera (serwer jest źródłem prawdy)
-	s.Indicator += (packet.Indicator - s.Indicator) * 0.2
+	-- zielone pole należy do serwera: delikatna korekta
 	s.ZoneCenter += (packet.ZoneCenter - s.ZoneCenter) * 0.5
 	s.ZoneTarget = packet.ZoneTarget
 	s.ZoneSpeed = packet.ZoneSpeed
 	s.ZoneWidth = packet.ZoneWidth
+	-- serwer przyciął wskaźnik (np. po lagu): przyjmij jego wartość
+	if math.abs(packet.Indicator - s.Indicator) > 0.25 then
+		s.Indicator = packet.Indicator
+		s.Velocity = 0
+	end
 	serverProgress = packet.Progress
 end
 
@@ -114,6 +125,7 @@ local function onEnded(reason: string, id: string)
 	if bodyId ~= id then
 		return
 	end
+	finished[id] = true
 	sim = nil
 	bodyId = nil
 	pendingRequest = nil
@@ -135,8 +147,20 @@ local function step(dt: number)
 	if not s then
 		return
 	end
+	-- tylko w Studio: automatyczne granie paskiem (do testów i zrzutów ekranu)
+	if IS_STUDIO and Players.LocalPlayer:GetAttribute("DebugAutoPull") then
+		local aim = s.ZoneCenter - s.Velocity * 0.25
+		PullController.setHolding(s.Indicator < aim)
+	end
 	PullSim.stepIndicator(s, dt)
 	PullSim.stepZone(s, dt)
+
+	sendTimer += dt
+	if sendTimer >= SEND_INTERVAL then
+		sendTimer = 0
+		Remotes.event("PullInput"):FireServer(s.Indicator)
+	end
+
 	displayProgress += (serverProgress - displayProgress) * math.min(1, dt * 10)
 	TensionBar.update(dt, s.Indicator, s.ZoneCenter, s.ZoneWidth, displayProgress)
 end
