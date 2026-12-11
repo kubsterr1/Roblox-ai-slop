@@ -1,0 +1,21 @@
+# Pliki Studio / build
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.rbxlx.lock
+build/
+
+# Generowane przez Luau LSP / Rojo
+sourcemap.json
+
+# Paczki Wally (gdyby kiedyś były)
+Packages/
+ServerPackages/
+DevPackages/
+
+# System / edytor
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
