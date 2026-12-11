@@ -19,6 +19,8 @@ export type PullSimState = {
 
 -- Paczka stanu wysyłana z serwera do ciągnącego gracza.
 export type PullStatePacket = PullSimState & {
+	Mode: string?, -- nil = zwykłe ciągnięcie, "Duel" = pojedynek, "Help" = pomagasz komuś
+	Rival: string?, -- nazwa drugiego gracza (przeciwnik albo ten, komu pomagasz)
 	BodyId: string,
 	Seq: number, -- ile kliknięć serwer już ocenił
 	Result: string?, -- "Perfect" | "Hit" | "Miss" | nil

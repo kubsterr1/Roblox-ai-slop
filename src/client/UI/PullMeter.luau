@@ -22,6 +22,8 @@ local percent: TextLabel
 local hint: TextLabel
 local popup: TextLabel
 local popupScale: UIScale
+local modeLabel: TextLabel
+local currentMode: string? = nil
 local rootScale: UIScale
 local visible = false
 local shakeT = 0
@@ -157,6 +159,17 @@ function PullMeter.init(gui: ScreenGui, onCancel: () -> ())
 	})
 	popupScale = Theme.new("UIScale", { Scale = 1, Parent = popup })
 
+	-- "POJEDYNEK z X" / "Pomagasz X"
+	modeLabel = Theme.label({
+		Name = "Mode",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, -0.34),
+		Size = UDim2.fromScale(0.8, 0.24),
+		Text = "",
+		Visible = false,
+		Parent = root,
+	})
+
 	local cancelButton = Theme.new("TextButton", {
 		Name = "Cancel",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -235,6 +248,32 @@ function PullMeter.feedback(result: string)
 	}):Play()
 	if result == "Perfect" or result == "Hit" then
 		hint.Visible = false -- gracz już wie, o co chodzi
+	end
+end
+
+-- Napis nad paskiem: pojedynek albo pomoc (nil = zwykłe ciągnięcie).
+function PullMeter.setMode(mode: string?, rival: string?)
+	if mode == currentMode and (mode == nil or modeLabel.Text ~= "") then
+		return
+	end
+	currentMode = mode
+	if mode == "Duel" then
+		modeLabel.Text = string.format(Strings.DuelVs, rival or "?")
+		modeLabel.TextColor3 = Theme.Colors.Red
+	elseif mode == "Help" then
+		modeLabel.Text = string.format(Strings.Helping, rival or "?")
+		modeLabel.TextColor3 = Theme.Colors.Blue
+	elseif mode == "Helped" then
+		modeLabel.Text = string.format(Strings.HelpedBy, rival or "?")
+		modeLabel.TextColor3 = Theme.Colors.Blue
+	else
+		modeLabel.Text = ""
+	end
+	modeLabel.Visible = mode ~= nil
+	if mode then
+		local s = modeLabel:FindFirstChildOfClass("UIScale") or Theme.new("UIScale", { Parent = modeLabel })
+		s.Scale = 1.6
+		TweenService:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
 end
 

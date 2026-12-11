@@ -99,6 +99,57 @@ local function makeTag(v: Visual)
 	v.Tag = tag
 end
 
+-- Złote ciało: złota powierzchnia, iskry, światło i napis widoczny z daleka.
+local function makeGolden(v: Visual)
+	local gold = Config.Golden.Color
+	for _, d in v.Model:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			d.Color = d.Color:Lerp(gold, 0.75)
+			if d.Material ~= Enum.Material.ForceField and d.Material ~= Enum.Material.Neon then
+				d.Material = Enum.Material.Foil
+			end
+		end
+	end
+	local core = v.Model.PrimaryPart
+	if not core then
+		return
+	end
+	local sparkles = Instance.new("ParticleEmitter")
+	sparkles.Name = "GoldSparkles"
+	sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkles.Color = ColorSequence.new(Color3.fromRGB(255, 240, 150), gold)
+	sparkles.LightEmission = 1
+	sparkles.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, v.Size * 0.25),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	sparkles.Lifetime = NumberRange.new(0.8, 1.4)
+	sparkles.Rate = 18
+	sparkles.Speed = NumberRange.new(v.Size * 0.3, v.Size * 0.6)
+	sparkles.SpreadAngle = Vector2.new(180, 180)
+	sparkles.Parent = core
+	local light = Instance.new("PointLight")
+	light.Color = gold
+	light.Range = v.Size * 3
+	light.Brightness = 3
+	light.Parent = core
+	local tag = Theme.new("BillboardGui", {
+		Name = "GoldenTag",
+		Size = UDim2.fromOffset(140, 40),
+		StudsOffsetWorldSpace = Vector3.new(0, v.Size * 0.9 + 3, 0),
+		AlwaysOnTop = true,
+		LightInfluence = 0,
+		Adornee = core,
+		Parent = v.Model,
+	})
+	Theme.label({
+		Size = UDim2.fromScale(1, 1),
+		Text = Strings.Golden,
+		TextColor3 = gold,
+		Parent = tag,
+	})
+end
+
 local function add(data: Instance)
 	if not data:IsA("Configuration") then
 		return
@@ -126,6 +177,9 @@ local function add(data: Instance)
 		Progress = 0,
 		Tag = nil,
 	}
+	if data:GetAttribute("Golden") then
+		makeGolden(v)
+	end
 	model:PivotTo(CFrame.new(BodyMotion.orbitPosition(data, Workspace:GetServerTimeNow())))
 	model.Parent = folder
 	visuals[data.Name] = v
@@ -166,19 +220,32 @@ local function update(_dt: number)
 			local pullerId = data:GetAttribute("PullerId") :: number
 			local frozen = data:GetAttribute("FrozenPos") :: Vector3
 			local hand = BodyController.handPosition(pullerId) or frozen
-			local progress
-			if localPulling == id then
-				progress = PullController.getProgress()
+			local progress: number
+			local mode = data:GetAttribute("Mode")
+			if mode == "Duel" then
+				-- pojedynek: ciało wisi między graczami i przesuwa się do wygrywającego
+				local hand2 = BodyController.handPosition(data:GetAttribute("Puller2Id") :: number) or frozen
+				local target = data:GetAttribute("Progress") :: number -- z punktu widzenia pierwszego gracza
+				v.Progress += (target - v.Progress) * 0.2
+				local lean = (v.Progress - 0.5) * 2 -- -1..1
+				local toward = if lean >= 0 then hand else hand2
+				pos = frozen:Lerp(toward, math.abs(lean) * 0.35)
+				pos += Vector3.new(math.sin(clock * 31), math.sin(clock * 37), math.cos(clock * 29)) * 0.6
+				scale = 1
 			else
-				local target = data:GetAttribute("Progress") :: number
-				v.Progress += (target - v.Progress) * 0.15
-				progress = v.Progress
-			end
-			pos = BodyMotion.pulledPosition(frozen, hand, progress)
-			scale = BodyMotion.pulledScale(progress)
-			-- drżenie, gdy wskaźnik ucieka z zielonego pola
-			if localPulling == id and not PullController.inZone() then
-				pos += Vector3.new(math.sin(clock * 47), math.sin(clock * 53), math.cos(clock * 41)) * 0.5
+				if localPulling == id then
+					progress = PullController.getProgress()
+				else
+					local target = data:GetAttribute("Progress") :: number
+					v.Progress += (target - v.Progress) * 0.15
+					progress = v.Progress
+				end
+				pos = BodyMotion.pulledPosition(frozen, hand, progress)
+				scale = BodyMotion.pulledScale(progress)
+				-- drżenie, gdy wskaźnik ucieka z zielonego pola
+				if localPulling == id and not PullController.inZone() then
+					pos += Vector3.new(math.sin(clock * 47), math.sin(clock * 53), math.cos(clock * 41)) * 0.5
+				end
 			end
 		elseif state == "Landing" then
 			local from = data:GetAttribute("LandFrom") :: Vector3

@@ -137,6 +137,7 @@ function DataService.publish(player: Player)
 	player:SetAttribute("Gauntlet", profile.Gauntlet)
 	player:SetAttribute("StandCount", profile.StandCount)
 	player:SetAttribute("Rebirths", profile.Rebirths)
+	player:SetAttribute("Shards", profile.Shards)
 end
 
 local function onAdded(player: Player)

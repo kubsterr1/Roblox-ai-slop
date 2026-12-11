@@ -46,6 +46,7 @@ Config.Map = {
 
 export type ZoneDef = {
 	Name: string,
+	Color: Color3,
 	Body: string,
 	MinDist: number,
 	MaxDist: number,
@@ -59,6 +60,7 @@ export type ZoneDef = {
 Config.Zones = {
 	{
 		Name = "Asteroid Belt",
+		Color = Color3.fromRGB(190, 170, 255),
 		Body = "Asteroid",
 		MinDist = 30,
 		MaxDist = 90,
@@ -68,6 +70,7 @@ Config.Zones = {
 	},
 	{
 		Name = "Moon Orbit",
+		Color = Color3.fromRGB(120, 220, 255),
 		Body = "Moon",
 		MinDist = 110,
 		MaxDist = 180,
@@ -77,6 +80,7 @@ Config.Zones = {
 	},
 	{
 		Name = "Planet Ring",
+		Color = Color3.fromRGB(120, 255, 160),
 		Body = "Planet",
 		MinDist = 200,
 		MaxDist = 280,
@@ -86,6 +90,7 @@ Config.Zones = {
 	},
 	{
 		Name = "Star Field",
+		Color = Color3.fromRGB(255, 220, 90),
 		Body = "Star",
 		MinDist = 300,
 		MaxDist = 390,
@@ -95,6 +100,7 @@ Config.Zones = {
 	},
 	{
 		Name = "Black Hole Rim",
+		Color = Color3.fromRGB(255, 90, 170),
 		Body = "BlackHole",
 		MinDist = 410,
 		MaxDist = 500,
@@ -244,6 +250,28 @@ Config.Training = {
 
 Config.Shop = {
 	KioskOffset = Vector3.new(0, 0, 13), -- sklep rękawic w hubie (od środka mapy)
+}
+
+Config.Golden = {
+	Interval = 120, -- co ile sekund (średnio) pojawia się złote ciało na serwerze
+	Lifetime = 100, -- ile sekund wisi na niebie
+	MaxZone = 3, -- w której najdalej strefie może się pojawić (żeby nowi też mieli szansę)
+	RarityBonus = 1, -- o ile poziomów rzadkości lepsze
+	Color = Color3.fromRGB(255, 205, 60),
+}
+
+Config.Duel = {
+	StartRange = 0.1, -- pojedynek startuje blisko środka liny (0.5 +- to)
+	GainBase = 0.11, -- ile liny daje trafienie przy sile 1
+	GainPerStrength = 0.004, -- tylko siła z treningu (bez płatnych bonusów)
+	LoserShardsBase = 3, -- odłamki dla przegranego
+	LoserShardsPerTier = 2,
+}
+
+Config.Coop = {
+	HelpShare = 0.5, -- pomocnik dodaje 50% swojej siły
+	HelperShardsBase = 2,
+	HelperShardsPerTier = 1,
 }
 
 return Config

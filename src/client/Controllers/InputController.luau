@@ -34,10 +34,16 @@ end
 
 -- Czy to ciało można teraz ciągnąć (po stronie klienta, serwer i tak sprawdzi).
 local function canPull(data: Configuration): boolean
-	if data:GetAttribute("State") ~= "Free" then
+	local state = data:GetAttribute("State")
+	if (data:GetAttribute("Zone") :: number) > myMaxZone() then
 		return false
 	end
-	if (data:GetAttribute("Zone") :: number) > myMaxZone() then
+	if state == "Pulling" then
+		-- ktoś już ciągnie: można dołączyć (pomoc albo pojedynek), jeśli jest miejsce
+		return data:GetAttribute("PullerId") ~= localPlayer.UserId
+			and (data:GetAttribute("Puller2Id") :: number? or 0) == 0
+	end
+	if state ~= "Free" then
 		return false
 	end
 	local owner = data:GetAttribute("OwnerId") :: number

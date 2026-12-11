@@ -19,6 +19,7 @@ type OrbState = {
 	Kind: string,
 	Cracks: number,
 	Needed: number,
+	Golden: boolean,
 }
 
 local RevealService = {}
@@ -31,20 +32,29 @@ function RevealService.hasOrb(player: Player): boolean
 	return orbs[player] ~= nil
 end
 
-function RevealService.placeOrb(player: Player, rarity: string, kind: string, colorIndex: number)
+function RevealService.placeOrb(player: Player, rarity: string, kind: string, colorIndex: number, golden: boolean?)
 	local base = BaseService.getBase(player)
 	if not base or orbs[player] then
 		return
 	end
 	local model = BodyBuilder.buildOrb(rarity, kind, colorIndex)
 	model:PivotTo(base.OrbSpot.CFrame)
+	if golden then
+		-- złota kula: złoty środek i blask
+		local inner = model:FindFirstChild("Inner")
+		if inner and inner:IsA("BasePart") then
+			inner.Color = Config.Golden.Color
+			inner.Material = Enum.Material.Neon
+		end
+		model:SetAttribute("Golden", true)
+	end
 	local needed = Config.Orb.CrackClicks[rarity] or 3
 	model:SetAttribute("OwnerId", player.UserId)
 	model:SetAttribute("Rarity", rarity)
 	model:SetAttribute("Cracks", 0)
 	model:SetAttribute("Needed", needed)
 	model.Parent = base.Model
-	orbs[player] = { Model = model, Rarity = rarity, Kind = kind, Cracks = 0, Needed = needed }
+	orbs[player] = { Model = model, Rarity = rarity, Kind = kind, Cracks = 0, Needed = needed, Golden = golden == true }
 end
 
 local function onCrack(player: Player)
@@ -73,7 +83,7 @@ local function onCrack(player: Player)
 		local entry = {
 			Id = CreatureMath.rollCreature(rng, orb.Rarity),
 			Size = CreatureMath.rollSize(rng),
-			Mutation = CreatureMath.rollMutation(rng, 1, false),
+			Mutation = CreatureMath.rollMutation(rng, if orb.Golden then 3 else 1, false),
 		}
 		local uid, standIndex = StandService.give(player, entry)
 		if uid then

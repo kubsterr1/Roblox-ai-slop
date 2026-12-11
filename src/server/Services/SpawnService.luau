@@ -4,12 +4,16 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Bodies = require(ReplicatedStorage.Shared.Data.Bodies)
 local Gauntlets = require(ReplicatedStorage.Shared.Data.Gauntlets)
 local Roll = require(ReplicatedStorage.Shared.Util.Roll)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local BaseService = require(script.Parent.BaseService)
 local DataService = require(script.Parent.DataService)
 
@@ -85,18 +89,87 @@ function SpawnService.spawnFor(player: Player, zoneIndex: number): Configuration
 	body:SetAttribute("OwnerUntil", t + Config.Spawn.OwnerLockTime)
 	body:SetAttribute("State", "Free")
 	body:SetAttribute("PullerId", 0)
+	body:SetAttribute("Puller2Id", 0)
 	body:SetAttribute("Progress", 0)
 	body.Parent = folder
 	return body
 end
+
+-- Złote ciało: rzadkie, otwarte dla wszystkich od razu, o poziom lepsza rzadkość.
+-- Pojawia się w losowym miejscu nieba, więc często o nie toczą się pojedynki.
+function SpawnService.spawnGolden(): Configuration?
+	local G = Config.Golden
+	local zoneIndex = rng:NextInteger(1, G.MaxZone)
+	local zone = Config.Zones[zoneIndex]
+	local kind = Bodies[zone.Body]
+	local rolled = Roll.weighted(zone.Chances, Config.RarityOrder, rng, 1)
+	local tier = table.find(Config.RarityOrder, rolled) or 1
+	-- bez "awansu" do Sekretnego: ten zostaje wyjątkowy
+	local maxTier = #Config.RarityOrder - 1
+	local rarity = Config.RarityOrder[math.min(tier + G.RarityBonus, math.max(maxTier, tier))]
+
+	nextId += 1
+	local body = Instance.new("Configuration")
+	body.Name = "G" .. nextId
+	local radius = Config.Map.PlatformRadius + rng:NextNumber(zone.MinDist, zone.MaxDist)
+	local t = now()
+	body:SetAttribute("Kind", kind.Id)
+	body:SetAttribute("Zone", zoneIndex)
+	body:SetAttribute("Rarity", rarity)
+	body:SetAttribute("Golden", true)
+	body:SetAttribute("Size", kind.MaxSize * 1.15)
+	body:SetAttribute("ColorIndex", 1)
+	body:SetAttribute("Seed", rng:NextInteger(1, 2 ^ 30))
+	body:SetAttribute("Radius", radius)
+	body:SetAttribute("Height", rng:NextNumber(zone.MinHeight, zone.MaxHeight))
+	body:SetAttribute("Angle0", rng:NextNumber(0, math.pi * 2))
+	body:SetAttribute("T0", t)
+	local dirSign = if rng:NextNumber() < 0.5 then -1 else 1
+	-- złote dryfuje szybciej, żeby odwiedziło kilka baz
+	body:SetAttribute("AngSpeed", math.rad(Config.Spawn.OrbitSpeedDeg) * 6 * dirSign)
+	body:SetAttribute("BobPhase", rng:NextNumber(0, math.pi * 2))
+	body:SetAttribute("SpawnTime", t)
+	body:SetAttribute("Lifetime", G.Lifetime)
+	body:SetAttribute("SpawnedFor", 0)
+	body:SetAttribute("OwnerId", 0)
+	body:SetAttribute("OwnerUntil", 0)
+	body:SetAttribute("State", "Free")
+	body:SetAttribute("PullerId", 0)
+	body:SetAttribute("Puller2Id", 0)
+	body:SetAttribute("Progress", 0)
+	body.Parent = folder
+	Remotes.event("Notify"):FireAllClients(Strings.GoldenAppeared)
+	return body
+end
+
+local function goldenExists(): boolean
+	for _, b in folder:GetChildren() do
+		if b:GetAttribute("Golden") then
+			return true
+		end
+	end
+	return false
+end
+
+local nextGolden = 0
 
 local function tick()
 	local t = now()
 	-- usuń stare, nieruszane ciała
 	for _, b in folder:GetChildren() do
 		local spawnTime = b:GetAttribute("SpawnTime") :: number
-		if b:GetAttribute("State") == "Free" and t - spawnTime > Config.Spawn.Lifetime then
+		local lifetime = (b:GetAttribute("Lifetime") :: number?) or Config.Spawn.Lifetime
+		if b:GetAttribute("State") == "Free" and t - spawnTime > lifetime then
 			b:Destroy()
+		end
+	end
+	-- złote ciało co jakiś czas (gdy są gracze i nie ma już innego złotego)
+	if nextGolden == 0 then
+		nextGolden = t + Config.Golden.Interval * rng:NextNumber(0.5, 1)
+	elseif t >= nextGolden then
+		nextGolden = t + Config.Golden.Interval * rng:NextNumber(0.75, 1.25)
+		if #Players:GetPlayers() > 0 and not goldenExists() then
+			SpawnService.spawnGolden()
 		end
 	end
 	-- dorzuć nowe ciała graczom, którym brakuje
@@ -114,6 +187,15 @@ function SpawnService.start()
 	folder = Instance.new("Folder")
 	folder.Name = "SkyBodies"
 	folder.Parent = ReplicatedStorage
+	-- tylko w Studio: ServerStorage.DebugSpawnGolden:Fire() tworzy złote ciało od razu
+	if RunService:IsStudio() then
+		local debugGolden = Instance.new("BindableEvent")
+		debugGolden.Name = "DebugSpawnGolden"
+		debugGolden.Event:Connect(function()
+			SpawnService.spawnGolden()
+		end)
+		debugGolden.Parent = ServerStorage
+	end
 
 	Players.PlayerRemoving:Connect(function(player)
 		-- ciała gracza, który wyszedł, stają się wspólne

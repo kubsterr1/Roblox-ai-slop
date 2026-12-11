@@ -225,6 +225,23 @@ function Hud.init(gui: ScreenGui, onCreatures: () -> (), onShop: () -> ())
 	player:GetAttributeChangedSignal("Strength"):Connect(onStrength)
 	player:GetAttributeChangedSignal("TrainXP"):Connect(onStrength)
 	onStrength()
+
+	-- odłamki (nagroda za pojedynki i pomoc)
+	local shardsLabel = Theme.label({
+		Name = "Shards",
+		Position = UDim2.fromScale(0.03, 2.3),
+		Size = UDim2.fromScale(0.75, 0.42),
+		Text = "",
+		TextColor3 = Color3.fromRGB(190, 150, 255),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = left,
+	})
+	local function onShards()
+		local n = (player:GetAttribute("Shards") :: number?) or 0
+		shardsLabel.Text = if n > 0 then string.format(Strings.Shards, Format.short(n)) else ""
+	end
+	player:GetAttributeChangedSignal("Shards"):Connect(onShards)
+	onShards()
 end
 
 -- Okienko "Witaj z powrotem" z kasą zarobioną offline.

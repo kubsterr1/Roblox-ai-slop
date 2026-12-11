@@ -134,10 +134,12 @@ local function onState(packet: Types.PullStatePacket)
 		sim = s
 		displayProgress = packet.Progress
 		PullMeter.show(successCount < 3)
+		PullMeter.setMode(packet.Mode, packet.Rival)
 		return
 	end
 	-- stan serwera, który nie zna jeszcze naszych ostatnich kliknięć, pomijamy
 	-- (inaczej przewidywanie "cofałoby się")
+	PullMeter.setMode(packet.Mode, packet.Rival)
 	if packet.Seq < sentTaps then
 		return
 	end
@@ -159,6 +161,7 @@ local function onEnded(reason: string, id: string)
 		Toast.show(Strings.Pulled, Theme.Colors.Green)
 	end
 	PullMeter.hide(success)
+	PullMeter.setMode(nil, nil)
 	for _, fn in endedListeners do
 		task.spawn(fn, reason, id)
 	end

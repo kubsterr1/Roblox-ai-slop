@@ -127,29 +127,37 @@ local function updateBeams()
 	for id, v in BodyController.all() do
 		local state = v.Data:GetAttribute("State")
 		if state == "Pulling" then
-			local pullerId = v.Data:GetAttribute("PullerId") :: number
-			local origin = getOrigin(pullerId)
-			local core = v.Model.PrimaryPart
-			local target = core and core:FindFirstChild("BeamTarget") :: Attachment?
-			if origin and target then
-				seen[id] = true
-				local fx = beams[id]
-				if fx and fx.Origin ~= origin then
-					removeBeam(id)
-					fx = nil
+			-- wiązka od każdego ciągnącego (właściciel i ewentualnie drugi gracz)
+			for _, attr in { "PullerId", "Puller2Id" } do
+				local pullerId = (v.Data:GetAttribute(attr) :: number?) or 0
+				if pullerId == 0 then
+					continue
 				end
-				if not fx then
-					local puller = Players:GetPlayerByUserId(pullerId)
-					local gloveId = puller and puller:GetAttribute("Gauntlet") :: string? or "Starter"
-					fx = makeBeam(origin, target, gloveId or "Starter")
-					beams[id] = fx
-				end
-				-- "żywa" wiązka: faluje
-				local f = fx :: BeamFx
-				local wobble = if PullController.getBodyId() == id and not PullController.inZone() then 4 else 1.5
-				for _, b in f.Beams do
-					b.CurveSize0 = math.sin(clock * 7) * wobble
-					b.CurveSize1 = math.cos(clock * 5.3) * wobble
+				local key = id .. ":" .. pullerId
+				local origin = getOrigin(pullerId)
+				local core = v.Model.PrimaryPart
+				local target = core and core:FindFirstChild("BeamTarget") :: Attachment?
+				if origin and target then
+					seen[key] = true
+					local fx = beams[key]
+					if fx and fx.Origin ~= origin then
+						removeBeam(key)
+						fx = nil
+					end
+					if not fx then
+						local puller = Players:GetPlayerByUserId(pullerId)
+						local gloveId = puller and puller:GetAttribute("Gauntlet") :: string? or "Starter"
+						fx = makeBeam(origin, target, gloveId or "Starter")
+						beams[key] = fx
+					end
+					-- "żywa" wiązka: faluje
+					local f = fx :: BeamFx
+					local mine = pullerId == localPlayer.UserId
+					local wobble = if mine and not PullController.inZone() then 4 else 1.5
+					for _, b in f.Beams do
+						b.CurveSize0 = math.sin(clock * 7 + pullerId % 7) * wobble
+						b.CurveSize1 = math.cos(clock * 5.3 + pullerId % 5) * wobble
+					end
 				end
 			end
 		end
@@ -200,12 +208,14 @@ local function updateArms()
 	local wanted: { [Model]: Attachment } = {}
 	for _, v in BodyController.all() do
 		if v.Data:GetAttribute("State") == "Pulling" then
-			local puller = Players:GetPlayerByUserId(v.Data:GetAttribute("PullerId") :: number)
-			local character = puller and puller.Character
-			local core = v.Model.PrimaryPart
-			local target = core and core:FindFirstChild("BeamTarget") :: Attachment?
-			if character and target then
-				wanted[character] = target
+			for _, attr in { "PullerId", "Puller2Id" } do
+				local puller = Players:GetPlayerByUserId((v.Data:GetAttribute(attr) :: number?) or 0)
+				local character = puller and puller.Character
+				local core = v.Model.PrimaryPart
+				local target = core and core:FindFirstChild("BeamTarget") :: Attachment?
+				if character and target then
+					wanted[character] = target
+				end
 			end
 		end
 	end

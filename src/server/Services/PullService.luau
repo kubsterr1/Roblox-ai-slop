@@ -2,6 +2,11 @@
 -- Przyciąganie: serwer prowadzi mini-grę "na wyczucie" i decyduje o wyniku.
 -- Klient wysyła "chcę ciągnąć to ciało" i "kliknąłem w chwili t" (czas serwera).
 -- Wskaźnik zależy tylko od czasu, więc serwer sam sprawdza, gdzie był w chwili kliknięcia.
+--
+-- Drugi gracz na tym samym ciele:
+-- * znajomy  -> POMOC: jego trafienia dodają 50% jego siły do wspólnego postępu,
+-- * ktoś inny -> POJEDYNEK: wspólna lina, twoje trafienie przesuwa ją do ciebie.
+--   W pojedynku liczy się tylko siła z treningu (bez rękawicy i płatnych bonusów).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,8 +32,10 @@ type Active = {
 	Sim: Types.PullSimState,
 	Seq: number,
 	SendTimer: number,
-	AttrTimer: number,
 	LastTap: number,
+	Mode: string?, -- nil | "Duel" | "Help"
+	Partner: Player?, -- drugi gracz na tym ciele
+	Lead: boolean, -- true = ciało należy do tego gracza (pierwszy ciągnący)
 }
 
 local PullService = {}
@@ -38,6 +45,7 @@ local active: { [Player]: Active } = {}
 local landing: { [Player]: boolean } = {}
 local lastRequest: { [Player]: number } = {}
 local inputLimiter = RateLimiter.new(P.InputMaxPerSecond)
+local friendCache: { [string]: boolean } = {}
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -65,12 +73,41 @@ local function isPulling(player: Player): boolean
 end
 PullService.isPulling = isPulling
 
+local function areFriends(a: Player, b: Player): boolean
+	local key = if a.UserId < b.UserId then a.UserId .. ":" .. b.UserId else b.UserId .. ":" .. a.UserId
+	local cached = friendCache[key]
+	if cached ~= nil then
+		return cached
+	end
+	local ok, result = pcall(function()
+		return a:IsFriendsWith(b.UserId)
+	end)
+	local friends = ok and result == true
+	friendCache[key] = friends
+	return friends
+end
+
+local function tierOf(rarity: string): number
+	return table.find(Config.RarityOrder, rarity) or 1
+end
+
+local function giveShards(player: Player, amount: number)
+	local profile = DataService.get(player)
+	if not profile then
+		return
+	end
+	profile.Shards += amount
+	player:SetAttribute("Shards", profile.Shards)
+end
+
 local function sendState(player: Player, a: Active, result: string?)
 	local s = a.Sim
 	local packet: Types.PullStatePacket = {
 		BodyId = a.BodyId,
 		Seq = a.Seq,
 		Result = result,
+		Mode = if a.Mode == "Help" and a.Lead then "Helped" else a.Mode,
+		Rival = if a.Partner then a.Partner.DisplayName else nil,
 		ZoneCenter = s.ZoneCenter,
 		ZoneWidth = s.ZoneWidth,
 		PerfectWidth = s.PerfectWidth,
@@ -91,7 +128,27 @@ local function restoreWalk(player: Player)
 	end
 end
 
+-- Postęp ciała widoczny dla wszystkich (z punktu widzenia właściciela).
+local function publishProgress(a: Active)
+	local lead = if a.Lead then a else (a.Partner and active[a.Partner])
+	if lead then
+		a.Body:SetAttribute("Progress", lead.Sim.Progress)
+	end
+end
+
+-- Kończy udział gracza bez ruszania ciała (dla drugiego gracza w parze).
+local function release(player: Player, reason: string)
+	local a = active[player]
+	if not a then
+		return
+	end
+	active[player] = nil
+	restoreWalk(player)
+	Remotes.event("PullEnded"):FireClient(player, reason, a.BodyId)
+end
+
 -- Kończy ciągnięcie. reason: "Success" | "Escaped" | "Cancelled"
+-- Wywoływane dla gracza, do którego trafi ciało (albo który je trzyma).
 local function finish(player: Player, reason: string)
 	local a = active[player]
 	if not a then
@@ -100,6 +157,36 @@ local function finish(player: Player, reason: string)
 	active[player] = nil
 	restoreWalk(player)
 	local body = a.Body
+	local partner = a.Partner
+	local rarity = body:GetAttribute("Rarity") :: string
+
+	-- drugi gracz w parze
+	if partner and active[partner] and active[partner].BodyId == a.BodyId then
+		local p = active[partner]
+		if p.Mode == "Help" then
+			if reason == "Success" then
+				local shards = Config.Coop.HelperShardsBase + Config.Coop.HelperShardsPerTier * tierOf(rarity)
+				giveShards(partner, shards)
+				notify(partner, string.format(Strings.HelpDone, shards))
+			end
+			release(partner, if reason == "Success" then "Helped" else "Cancelled")
+		elseif p.Mode == "Duel" then
+			-- ten, kto zostaje, gdy rywal się poddał, przejmuje ciało i ciągnie dalej sam
+			if reason ~= "Success" then
+				p.Mode = nil
+				p.Partner = nil
+				p.Lead = true
+				p.Sim.Progress = math.max(p.Sim.Progress, P.ProgressStart)
+				body:SetAttribute("PullerId", partner.UserId)
+				body:SetAttribute("Puller2Id", 0)
+				body:SetAttribute("Mode", "")
+				sendState(partner, p)
+				Remotes.event("PullEnded"):FireClient(player, reason, a.BodyId)
+				return
+			end
+		end
+	end
+
 	if reason == "Success" and body.Parent then
 		local root = getRoot(player)
 		local base = BaseService.getBase(player)
@@ -110,16 +197,19 @@ local function finish(player: Player, reason: string)
 			body:SetAttribute("LandTo", base.OrbSpot.Position)
 			body:SetAttribute("LandT0", now())
 			body:SetAttribute("Progress", 1)
+			body:SetAttribute("PullerId", player.UserId)
+			body:SetAttribute("Puller2Id", 0)
+			body:SetAttribute("Mode", "")
 			body:SetAttribute("State", "Landing")
 			landing[player] = true
-			local rarity = body:GetAttribute("Rarity") :: string
 			local kind = body:GetAttribute("Kind") :: string
 			local colorIndex = body:GetAttribute("ColorIndex") :: number
+			local golden = body:GetAttribute("Golden") == true
 			task.delay(P.LandTime, function()
 				SpawnService.removeBody(a.BodyId)
 				landing[player] = nil
 				if player.Parent then
-					RevealService.placeOrb(player, rarity, kind, colorIndex)
+					RevealService.placeOrb(player, rarity, kind, colorIndex, golden)
 				end
 			end)
 		else
@@ -131,6 +221,8 @@ local function finish(player: Player, reason: string)
 		body:SetAttribute("T0", now())
 		body:SetAttribute("State", "Free")
 		body:SetAttribute("PullerId", 0)
+		body:SetAttribute("Puller2Id", 0)
+		body:SetAttribute("Mode", "")
 		body:SetAttribute("Progress", 0)
 		body:SetAttribute("OwnerUntil", 0)
 		body:SetAttribute("SpawnTime", now())
@@ -140,8 +232,120 @@ local function finish(player: Player, reason: string)
 		notify(player, Strings.Escaped)
 	end
 end
+
+-- Koniec pojedynku: zwycięzca dostaje ciało, przegrany odłamki.
+local function endDuel(winner: Player, loser: Player)
+	local a = active[winner]
+	if not a then
+		return
+	end
+	local rarity = a.Body:GetAttribute("Rarity") :: string
+	local shards = Config.Duel.LoserShardsBase + Config.Duel.LoserShardsPerTier * tierOf(rarity)
+	a.Partner = nil
+	a.Mode = nil
+	release(loser, "DuelLost")
+	giveShards(loser, shards)
+	notify(loser, string.format(Strings.DuelLost, shards))
+	notify(winner, Strings.DuelWon)
+	finish(winner, "Success")
+end
+
 PullService.cancel = function(player: Player)
 	finish(player, "Cancelled")
+end
+
+-- Czy gracz może sięgnąć tego ciała (rękawica i odległość)?
+local function canReach(player: Player, body: Configuration, root: BasePart, pos: Vector3): boolean
+	local profile = DataService.get(player)
+	if not profile then
+		return false
+	end
+	local glove = Gauntlets[profile.Gauntlet] or Gauntlets.Starter
+	local zoneIndex = body:GetAttribute("Zone") :: number
+	local zone = Config.Zones[zoneIndex]
+	if zoneIndex > glove.MaxZone or (pos - root.Position).Magnitude > zone.MaxDist + P.MaxDistanceSlack then
+		notify(player, Strings.TooFar)
+		return false
+	end
+	return true
+end
+
+local function duelGain(player: Player): number
+	local profile = DataService.get(player)
+	local strength = if profile then profile.Strength else 1
+	return Config.Duel.GainBase + Config.Duel.GainPerStrength * (strength - 1)
+end
+
+-- Drugi gracz dołącza do ciała, które ktoś już ciągnie.
+local function join(player: Player, body: Configuration, humanoid: Humanoid)
+	local leaderId = body:GetAttribute("PullerId") :: number
+	local leader = Players:GetPlayerByUserId(leaderId)
+	local la = leader and active[leader]
+	if not leader or not la or la.BodyId ~= body.Name then
+		return
+	end
+	if la.Partner then
+		notify(player, Strings.AlreadyDuel)
+		return
+	end
+	local tNow = now()
+	local weight = Config.RarityWeight[body:GetAttribute("Rarity") :: string] or 1
+	local profile = DataService.get(player)
+	if not profile then
+		return
+	end
+
+	local mode: string
+	local sim: Types.PullSimState
+	if areFriends(player, leader) then
+		mode = "Help"
+		local glove = Gauntlets[profile.Gauntlet] or Gauntlets.Starter
+		local gain = (P.HitGain + P.HitGainPerStrength * (profile.Strength - 1))
+			* glove.SpeedMult
+			/ math.sqrt(weight)
+			* Config.Coop.HelpShare
+		sim = PullSim.new(profile.Strength, weight, gain, tNow, Random.new())
+		sim.Progress = la.Sim.Progress
+		notify(leader, string.format(Strings.HelpedBy, player.DisplayName))
+	else
+		-- cudze ciało w czasie ochrony: nie wolno
+		local ownerId = body:GetAttribute("OwnerId") :: number
+		if ownerId ~= 0 and ownerId ~= player.UserId and tNow < (body:GetAttribute("OwnerUntil") :: number) then
+			notify(player, Strings.OwnerLocked)
+			return
+		end
+		mode = "Duel"
+		local leaderProfile = DataService.get(leader)
+		local leaderStrength = if leaderProfile then leaderProfile.Strength else 1
+		-- obaj zaczynają blisko środka liny
+		local start = math.clamp(la.Sim.Progress, 0.5 - Config.Duel.StartRange, 0.5 + Config.Duel.StartRange)
+		la.Sim.Progress = start
+		la.Sim.Gain = duelGain(leader)
+		la.Sim.ZoneWidth = PullSim.zoneWidth(leaderStrength)
+		la.Sim.PerfectWidth = la.Sim.ZoneWidth * P.PerfectFraction
+		sim = PullSim.new(profile.Strength, weight, duelGain(player), tNow, Random.new())
+		sim.Progress = 1 - start
+		notify(leader, string.format(Strings.DuelStarted, player.DisplayName))
+	end
+
+	la.Mode = mode
+	la.Partner = player
+	active[player] = {
+		BodyId = body.Name,
+		Body = body,
+		Sim = sim,
+		Seq = 0,
+		SendTimer = 0,
+		LastTap = tNow,
+		Mode = mode,
+		Partner = leader,
+		Lead = false,
+	}
+	body:SetAttribute("Puller2Id", player.UserId)
+	body:SetAttribute("Mode", mode)
+	humanoid.WalkSpeed = P.PullerWalkSpeed
+	sendState(player, active[player])
+	sendState(leader, la)
 end
 
 local function onRequest(player: Player, bodyId: unknown)
@@ -165,33 +369,34 @@ local function onRequest(player: Player, bodyId: unknown)
 		return
 	end
 	local body = SpawnService.getBody(bodyId)
-	if not body or body:GetAttribute("State") ~= "Free" then
-		notify(player, Strings.NotYours)
+	if not body then
 		return
 	end
 	local tNow = now()
+	local state = body:GetAttribute("State")
+	if state == "Pulling" then
+		local frozen = body:GetAttribute("FrozenPos") :: Vector3
+		if canReach(player, body, root, frozen) then
+			join(player, body, humanoid)
+		end
+		return
+	end
+	if state ~= "Free" then
+		notify(player, Strings.NotYours)
+		return
+	end
 	local ownerId = body:GetAttribute("OwnerId") :: number
 	local ownerUntil = body:GetAttribute("OwnerUntil") :: number
 	if ownerId ~= 0 and ownerId ~= player.UserId and tNow < ownerUntil then
 		notify(player, Strings.OwnerLocked)
 		return
 	end
-	local profile = DataService.get(player)
-	if not profile then
-		return
-	end
-	local glove = Gauntlets[profile.Gauntlet] or Gauntlets.Starter
-	local zoneIndex = body:GetAttribute("Zone") :: number
-	local zone = Config.Zones[zoneIndex]
-	if zoneIndex > glove.MaxZone then
-		notify(player, Strings.TooFar)
-		return
-	end
 	local pos = BodyMotion.orbitPosition(body, tNow)
-	if (pos - root.Position).Magnitude > zone.MaxDist + P.MaxDistanceSlack then
-		notify(player, Strings.TooFar)
+	if not canReach(player, body, root, pos) then
 		return
 	end
+	local profile = DataService.get(player) :: DataService.Profile
+	local glove = Gauntlets[profile.Gauntlet] or Gauntlets.Starter
 
 	local rarity = body:GetAttribute("Rarity") :: string
 	local weight = Config.RarityWeight[rarity] or 1
@@ -205,6 +410,8 @@ local function onRequest(player: Player, bodyId: unknown)
 	body:SetAttribute("FrozenPos", pos)
 	body:SetAttribute("State", "Pulling")
 	body:SetAttribute("PullerId", player.UserId)
+	body:SetAttribute("Puller2Id", 0)
+	body:SetAttribute("Mode", "")
 	body:SetAttribute("Progress", sim.Progress)
 
 	active[player] = {
@@ -213,8 +420,10 @@ local function onRequest(player: Player, bodyId: unknown)
 		Sim = sim,
 		Seq = 0,
 		SendTimer = 0,
-		AttrTimer = 0,
 		LastTap = tNow,
+		Mode = nil,
+		Partner = nil,
+		Lead = true,
 	}
 	humanoid.WalkSpeed = P.PullerWalkSpeed
 	sendState(player, active[player])
@@ -242,8 +451,46 @@ local function onTap(player: Player, clientTime: unknown)
 		return
 	end
 	a.LastTap = t
+	local before = a.Sim.Progress
 	local result = PullSim.tap(a.Sim, t)
+	local delta = a.Sim.Progress - before
+	local partner = a.Partner
+	local pa = partner and active[partner]
+
+	if a.Mode == "Duel" and partner and pa then
+		-- lina: ile ty zyskasz, tyle traci rywal
+		pa.Sim.Progress = math.clamp(1 - a.Sim.Progress, 0, 1)
+		sendState(player, a, result)
+		sendState(partner, pa)
+		publishProgress(a)
+		if a.Sim.Progress >= 1 then
+			endDuel(player, partner)
+		elseif pa.Sim.Progress >= 1 then
+			endDuel(partner, player)
+		end
+		return
+	elseif a.Mode == "Help" and not a.Lead and partner and pa then
+		-- pomocnik: trafienia dodają postęp właścicielowi, pudła nic mu nie zabierają
+		local add = if delta > 0 then delta else 0
+		pa.Sim.Progress = math.min(1, pa.Sim.Progress + add)
+		a.Sim.Progress = pa.Sim.Progress
+		pa.LastTap = math.max(pa.LastTap, t) -- pomoc też powstrzymuje wyrywanie się
+		sendState(player, a, result)
+		sendState(partner, pa)
+		publishProgress(a)
+		if pa.Sim.Progress >= 1 then
+			finish(partner, "Success")
+		end
+		return
+	end
+
+	-- zwykłe ciągnięcie (albo właściciel, któremu ktoś pomaga)
+	if pa and a.Mode == "Help" then
+		pa.Sim.Progress = a.Sim.Progress
+		sendState(partner :: Player, pa)
+	end
 	sendState(player, a, result)
+	publishProgress(a)
 	if a.Sim.Progress >= 1 then
 		finish(player, "Success")
 	elseif a.Sim.Progress <= 0 then
@@ -254,15 +501,23 @@ end
 local function step(dt: number)
 	local tNow = now()
 	for player, a in active do
+		if active[player] ~= a then
+			continue -- zakończone w tej samej klatce
+		end
 		local root = getRoot(player)
 		if not root or not a.Body.Parent then
 			finish(player, "Cancelled")
 			continue
 		end
 		local s = a.Sim
-		-- nic nie klikasz = ciało powoli się wyrywa
-		if tNow - a.LastTap > P.DecayDelay then
+		-- nic nie klikasz = ciało powoli się wyrywa (nie w pojedynku i nie u pomocnika)
+		if a.Lead and a.Mode ~= "Duel" and tNow - a.LastTap > P.DecayDelay then
 			s.Progress = math.max(0, s.Progress - P.Decay * dt)
+			local partner = a.Partner
+			local pa = partner and active[partner]
+			if pa then
+				pa.Sim.Progress = s.Progress
+			end
 			if s.Progress <= 0 then
 				finish(player, "Escaped")
 				continue
@@ -273,7 +528,11 @@ local function step(dt: number)
 		local frozen = a.Body:GetAttribute("FrozenPos") :: Vector3
 		local zone = Config.Zones[a.Body:GetAttribute("Zone") :: number]
 		if (frozen - root.Position).Magnitude > zone.MaxDist + P.MaxDistanceSlack + 20 then
-			finish(player, "Cancelled")
+			if a.Lead then
+				finish(player, "Cancelled")
+			else
+				PullService.leave(player)
+			end
 			continue
 		end
 
@@ -281,26 +540,54 @@ local function step(dt: number)
 		if a.SendTimer >= 1 / P.StateRate then
 			a.SendTimer = 0
 			sendState(player, a)
-		end
-		a.AttrTimer += dt
-		if a.AttrTimer >= 0.1 then
-			a.AttrTimer = 0
-			a.Body:SetAttribute("Progress", s.Progress)
+			if a.Lead then
+				publishProgress(a)
+			end
 		end
 	end
+end
+
+-- Gracz przerywa (Anuluj, wyjście, śmierć). Właściciel kończy ciągnięcie,
+-- drugi gracz w parze tylko się odłącza.
+function PullService.leave(player: Player)
+	local a = active[player]
+	if not a then
+		return
+	end
+	if a.Lead then
+		finish(player, "Cancelled")
+		return
+	end
+	local partner = a.Partner
+	local pa = partner and active[partner]
+	if partner and pa then
+		pa.Partner = nil
+		pa.Mode = nil
+		-- po pojedynku z linią w połowie właściciel ciągnie dalej zwyczajnie
+		local profile = DataService.get(partner)
+		local glove = Gauntlets[if profile then profile.Gauntlet else "Starter"] or Gauntlets.Starter
+		local weight = Config.RarityWeight[a.Body:GetAttribute("Rarity") :: string] or 1
+		local strength = if profile then profile.Strength else 1
+		pa.Sim.Gain = (P.HitGain + P.HitGainPerStrength * (strength - 1)) * glove.SpeedMult / math.sqrt(weight)
+		a.Body:SetAttribute("Puller2Id", 0)
+		a.Body:SetAttribute("Mode", "")
+		sendState(partner, pa)
+	end
+	release(player, "Cancelled")
 end
 
 function PullService.start()
 	Remotes.event("RequestPull").OnServerEvent:Connect(onRequest)
 	Remotes.event("PullInput").OnServerEvent:Connect(onTap)
-	Remotes.event("CancelPull").OnServerEvent:Connect(function(player)
-		finish(player, "Cancelled")
-	end)
+	Remotes.event("CancelPull").OnServerEvent:Connect(PullService.leave)
 	RunService.Heartbeat:Connect(step)
+	DataService.onLoaded(function(player, profile)
+		player:SetAttribute("Shards", profile.Shards)
+	end)
 
 	local function hookCharacter(player: Player)
 		player.CharacterRemoving:Connect(function()
-			finish(player, "Cancelled")
+			PullService.leave(player)
 		end)
 	end
 	Players.PlayerAdded:Connect(hookCharacter)
@@ -308,10 +595,15 @@ function PullService.start()
 		hookCharacter(p)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		finish(player, "Cancelled")
+		PullService.leave(player)
 		landing[player] = nil
 		lastRequest[player] = nil
 		inputLimiter:remove(player)
+		for key in friendCache do
+			if string.find(key, tostring(player.UserId), 1, true) then
+				friendCache[key] = nil
+			end
+		end
 	end)
 end
 
