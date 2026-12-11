@@ -440,4 +440,33 @@ Config.OrbFx = {
 	},
 } :: { [string]: { Color3 } }
 
+-- Dźwięki (kamień 7) -----------------------------------------------------------------
+-- Na razie wbudowane dźwięki Roblox (rbxasset://, działają bez wgrywania).
+-- Ładniejsze darmowe dźwięki i muzykę można podmienić tutaj (rbxassetid://...).
+-- Pusty tekst = cisza.
+Config.Sounds = {
+	Volume = 0.5,
+	MusicVolume = 0.2,
+	Ids = {
+		Hit = "rbxasset://sounds/electronicpingshort.wav",
+		Perfect = "rbxasset://sounds/electronicpingshort.wav",
+		Miss = "rbxasset://sounds/clickfast.wav",
+		Pulled = "rbxasset://sounds/swordslash.wav",
+		Crack = "rbxasset://sounds/clickfast.wav",
+		OrbBreak = "rbxasset://sounds/glassbreak.wav",
+		Reveal = "rbxasset://sounds/electronicpingshort.wav",
+		Cash = "rbxasset://sounds/electronicpingshort.wav",
+		Button = "rbxasset://sounds/clickfast.wav",
+		Music = "", -- wpisz ID muzyki z Creator Store (np. spokojna kosmiczna pętla)
+	} :: { [string]: string },
+	OrbBreakHearDistance = 120, -- dalej nie słychać cudzych kul
+}
+
+-- Wydajność: na słabych urządzeniach (ustawienie "Effects: Low") mniej cząsteczek.
+Config.Quality = {
+	LowConfettiMult = 0.3,
+	LowBurstMult = 0.4,
+	FarEffectsDistance = 220, -- cudze efekty dalej niż tyle studs są pomijane
+}
+
 return Config

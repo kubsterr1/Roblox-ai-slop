@@ -14,6 +14,10 @@ local DailyPanel = require(script.Parent.Parent.UI.DailyPanel)
 local RebirthPanel = require(script.Parent.Parent.UI.RebirthPanel)
 local StorePanel = require(script.Parent.Parent.UI.StorePanel)
 local OddsPanel = require(script.Parent.Parent.UI.OddsPanel)
+local SettingsPanel = require(script.Parent.Parent.UI.SettingsPanel)
+local Panel = require(script.Parent.Parent.UI.Panel)
+local SoundController = require(script.Parent.SoundController)
+local EffectsController = require(script.Parent.EffectsController)
 local DataController = require(script.Parent.DataController)
 
 local ProgressController = {}
@@ -81,6 +85,36 @@ local function oddsIcon(f: Frame)
 			Parent = f,
 		}, { Theme.corner(0.3) })
 	end
+end
+
+local function gearIcon(f: Frame)
+	-- koło z "zębami" (cztery obrócone prostokąty)
+	for i = 0, 3 do
+		Theme.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 0.22),
+			Rotation = i * 45,
+			BackgroundColor3 = Color3.fromRGB(220, 225, 240),
+			Parent = f,
+		}, { Theme.corner(0.3) })
+	end
+	Theme.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.62, 0.62),
+		BackgroundColor3 = Color3.fromRGB(220, 225, 240),
+		ZIndex = 2,
+		Parent = f,
+	}, { Theme.corner(0.5) })
+	Theme.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.26, 0.26),
+		BackgroundColor3 = Theme.Colors.PanelLight,
+		ZIndex = 3,
+		Parent = f,
+	}, { Theme.corner(0.5) })
 end
 
 local function gemIcon(f: Frame)
@@ -164,6 +198,25 @@ function ProgressController.init(gui: ScreenGui)
 		RebirthPanel.toggle
 	)
 	Hud.sideButton(Strings.Odds, Theme.Colors.Blue, Theme.Colors.PanelLight, 4, oddsIcon, OddsPanel.toggle)
+
+	-- dźwięk i ustawienia
+	SoundController.init()
+	Panel.setOpenSound(function()
+		SoundController.play("Button", 1.1, 0.6)
+	end)
+	SettingsPanel.init(gui, function(settings)
+		SoundController.setEnabled(settings.Sound, settings.Music)
+		EffectsController.setLowQuality(settings.LowFx)
+	end)
+	DataController.onChanged(SettingsPanel.setData)
+	Hud.sideButton(
+		Strings.Settings,
+		Color3.fromRGB(150, 160, 190),
+		Theme.Colors.PanelLight,
+		5,
+		gearIcon,
+		SettingsPanel.toggle
+	)
 end
 
 return ProgressController

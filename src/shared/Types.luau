@@ -47,6 +47,7 @@ export type DataSnapshot = {
 	OwnedSkins: { [string]: boolean }?,
 	OwnedOrbFx: { [string]: boolean }?,
 	StarterPackBought: boolean?,
+	Settings: { [string]: any }?,
 }
 
 export type GauntletDef = {

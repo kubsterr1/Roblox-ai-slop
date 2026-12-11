@@ -112,6 +112,7 @@ function DataService.sync(player: Player)
 		OwnedSkins = profile.OwnedSkins,
 		OwnedOrbFx = profile.OwnedOrbFx,
 		StarterPackBought = profile.StarterPackBought,
+		Settings = profile.Settings,
 	}
 	Remotes.event("DataChanged"):FireClient(player, snapshot)
 end
@@ -240,6 +241,14 @@ function DataService.start()
 	for _, p in Players:GetPlayers() do
 		task.spawn(onAdded, p)
 	end
+	-- ustawienia gracza (dźwięk, muzyka, słabsze efekty): tylko znane klucze typu boolean
+	local SETTING_KEYS = { Sound = true, Music = true, LowFx = true }
+	Remotes.event("SaveSettings").OnServerEvent:Connect(function(player: Player, key: unknown, value: unknown)
+		local profile = profiles[player]
+		if profile and typeof(key) == "string" and SETTING_KEYS[key] and typeof(value) == "boolean" then
+			profile.Settings[key] = value
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		local session = sessions[player]
 		local profile = profiles[player]

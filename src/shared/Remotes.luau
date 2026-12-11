@@ -23,6 +23,7 @@ local RELIABLE = {
 	"Rebirth",
 	"EquipCosmetic",
 	"TutorialDone",
+	"SaveSettings",
 	-- serwer -> klient
 	"PullEnded",
 	"OrbCracked",

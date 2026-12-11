@@ -248,7 +248,7 @@ function Hud.init(gui: ScreenGui, onCreatures: () -> (), onShop: () -> ())
 	sideRow = Theme.new("Frame", {
 		Name = "SideButtons",
 		Position = UDim2.fromScale(0.02, 2.95),
-		Size = UDim2.fromScale(1.4, 1.2),
+		Size = UDim2.fromScale(1.8, 1.2),
 		BackgroundTransparency = 1,
 		Parent = left,
 	}, {

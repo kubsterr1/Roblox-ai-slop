@@ -20,6 +20,12 @@ export type Panel = {
 }
 
 local all: { Panel } = {}
+local openSound: () -> () = function() end
+
+-- Dźwięk przy otwieraniu okna (ustawia SoundController przez ProgressController).
+function Panel.setOpenSound(fn: () -> ())
+	openSound = fn
+end
 
 function Panel.new(gui: ScreenGui, name: string, title: string, accent: Color3, size: Vector2?): Panel
 	local s = size or Vector2.new(0.62, 0.78)
@@ -90,6 +96,7 @@ function Panel.open(self: Panel)
 		end
 	end
 	self.IsOpen = true
+	openSound()
 	if self.OnOpen then
 		self.OnOpen()
 	end

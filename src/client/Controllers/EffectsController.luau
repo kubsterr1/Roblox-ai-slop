@@ -30,6 +30,11 @@ type BeamFx = {
 }
 local beams: { [string]: BeamFx } = {}
 local fxFolder: Folder
+local lowQuality = false -- ustawienie "słabsze efekty" (telefony)
+
+function EffectsController.setLowQuality(on: boolean)
+	lowQuality = on
+end
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 
@@ -490,9 +495,18 @@ local function onOrbCracked(pos: Vector3, rarity: string, userId: number)
 	local owner = Players:GetPlayerByUserId(userId)
 	local fxId = owner and owner:GetAttribute("OrbFx")
 	local fxColors = if typeof(fxId) == "string" then Config.OrbFx[fxId] else nil
+	-- cudze efekty daleko od kamery pomijamy (wydajność)
+	local cam = Workspace.CurrentCamera
+	local mine = userId == localPlayer.UserId
+	if not mine and cam and (cam.CFrame.Position - pos).Magnitude > Config.Quality.FarEffectsDistance then
+		return
+	end
+	local Q = Config.Quality
+	local burstMult = if lowQuality then Q.LowBurstMult else 1
+	local confettiMult = if lowQuality then Q.LowConfettiMult else 1
 	flash(pos, color, 8)
-	burst(pos, if fxColors then fxColors[1] else color, 70, 30, 1.4)
-	confetti(pos, if fxColors then 80 else 40, fxColors)
+	burst(pos, if fxColors then fxColors[1] else color, math.floor(70 * burstMult), 30, 1.4)
+	confetti(pos, math.floor((if fxColors then 80 else 40) * confettiMult), fxColors)
 	shockwave(pos, color, 30)
 	if userId == localPlayer.UserId then
 		EffectsController.shake(0.6, 0.35)

@@ -177,6 +177,12 @@ local Strings = {
 	GoldenOdds = "Golden bodies: one rarity higher",
 	MegaOdds = "Mega Planet reward",
 	DailyOdds = "Daily chest day 7: Epic (100%)",
+	-- ustawienia
+	Settings = "Settings",
+	SettingSound = "Sound",
+	SettingMusic = "Music",
+	SettingLowFx = "Fewer effects",
+	On = "On",
 	-- samouczek
 	TutPull = "Pull a rock from the sky!",
 	TutCrack = "Crack the orb!",
