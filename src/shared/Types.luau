@@ -3,29 +3,25 @@
 
 export type Rarity = string
 
--- Stan paska napięcia (ten sam kod liczy go na serwerze i u klienta).
+-- Stan mini-gry przyciągania (taki sam u serwera i klienta).
+-- Wskaźnik jeździ tam i z powrotem; jego pozycję liczy się z czasu: Phase0 + (t - T0) * Speed.
 export type PullSimState = {
-	Indicator: number, -- pozycja wskaźnika 0..1
-	Velocity: number,
-	ZoneCenter: number, -- środek zielonego pola 0..1
-	ZoneTarget: number,
+	ZoneCenter: number, -- środek zielonego pola 0..1 (stały w trakcie ciągnięcia)
 	ZoneWidth: number,
-	ZoneSpeed: number,
+	PerfectWidth: number,
+	Phase0: number, -- faza wskaźnika w chwili T0 (0..2: 0→1 w prawo, 1→2 w lewo)
+	T0: number, -- czas serwera
+	Speed: number,
 	Progress: number, -- 0..1
-	Holding: boolean,
+	StunUntil: number, -- do kiedy kliknięcia nie działają (po pudle)
+	Gain: number, -- postęp za trafienie
 }
 
 -- Paczka stanu wysyłana z serwera do ciągnącego gracza.
-export type PullStatePacket = {
+export type PullStatePacket = PullSimState & {
 	BodyId: string,
-	Indicator: number,
-	Velocity: number,
-	ZoneCenter: number,
-	ZoneTarget: number,
-	ZoneWidth: number,
-	ZoneSpeed: number,
-	Progress: number,
-	Holding: boolean,
+	Seq: number, -- ile kliknięć serwer już ocenił
+	Result: string?, -- "Perfect" | "Hit" | "Miss" | nil
 }
 
 export type GauntletDef = {

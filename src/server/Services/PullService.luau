@@ -1,6 +1,7 @@
 --!strict
--- Przyciąganie: serwer symuluje pasek napięcia i decyduje o wyniku.
--- Klient wysyła tylko "chcę ciągnąć to ciało" i "trzymam / puściłem".
+-- Przyciąganie: serwer prowadzi mini-grę "na wyczucie" i decyduje o wyniku.
+-- Klient wysyła "chcę ciągnąć to ciało" i "kliknąłem w chwili t" (czas serwera).
+-- Wskaźnik zależy tylko od czasu, więc serwer sam sprawdza, gdzie był w chwili kliknięcia.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,14 +25,10 @@ type Active = {
 	BodyId: string,
 	Body: Configuration,
 	Sim: Types.PullSimState,
-	Rng: Random,
-	NextRetarget: number,
+	Seq: number,
 	SendTimer: number,
 	AttrTimer: number,
-	Gain: number,
-	Weight: number,
-	StartTime: number,
-	LastInputTime: number,
+	LastTap: number,
 }
 
 local PullService = {}
@@ -68,18 +65,21 @@ local function isPulling(player: Player): boolean
 end
 PullService.isPulling = isPulling
 
-local function sendState(player: Player, a: Active)
+local function sendState(player: Player, a: Active, result: string?)
 	local s = a.Sim
 	local packet: Types.PullStatePacket = {
 		BodyId = a.BodyId,
-		Indicator = s.Indicator,
-		Velocity = s.Velocity,
+		Seq = a.Seq,
+		Result = result,
 		ZoneCenter = s.ZoneCenter,
-		ZoneTarget = s.ZoneTarget,
 		ZoneWidth = s.ZoneWidth,
-		ZoneSpeed = s.ZoneSpeed,
+		PerfectWidth = s.PerfectWidth,
+		Phase0 = s.Phase0,
+		T0 = s.T0,
+		Speed = s.Speed,
 		Progress = s.Progress,
-		Holding = s.Holding,
+		StunUntil = s.StunUntil,
+		Gain = s.Gain,
 	}
 	Remotes.unreliable("PullState"):FireClient(player, packet)
 end
@@ -196,11 +196,8 @@ local function onRequest(player: Player, bodyId: unknown)
 	local rarity = body:GetAttribute("Rarity") :: string
 	local weight = Config.RarityWeight[rarity] or 1
 	local strength = profile.Strength
-	local gain = (P.ProgressGain + P.ProgressGainPerStrength * (strength - 1)) * glove.SpeedMult / math.sqrt(weight)
-	local rng = Random.new()
-	local sim = PullSim.new(strength, weight)
-	sim.ZoneCenter = rng:NextNumber(sim.ZoneWidth / 2, 1 - sim.ZoneWidth / 2)
-	sim.ZoneTarget = sim.ZoneCenter
+	local gain = (P.HitGain + P.HitGainPerStrength * (strength - 1)) * glove.SpeedMult / math.sqrt(weight)
+	local sim = PullSim.new(strength, weight, gain, tNow, Random.new())
 
 	-- zamroź ciało w miejscu i oznacz jako ciągnięte
 	body:SetAttribute("Angle0", BodyMotion.angleAt(body, tNow))
@@ -214,23 +211,19 @@ local function onRequest(player: Player, bodyId: unknown)
 		BodyId = bodyId,
 		Body = body,
 		Sim = sim,
-		Rng = rng,
-		NextRetarget = tNow + 0.6,
+		Seq = 0,
 		SendTimer = 0,
 		AttrTimer = 0,
-		Gain = gain,
-		Weight = weight,
-		StartTime = tNow,
-		LastInputTime = tNow,
+		LastTap = tNow,
 	}
 	humanoid.WalkSpeed = P.PullerWalkSpeed
 	sendState(player, active[player])
 end
 
--- Klient wysyła pozycję wskaźnika. Serwer pozwala mu ruszyć się najwyżej tyle,
--- ile pozwala fizyka paska (MaxSpeed) + mały zapas na nierówne pakiety.
-local function onInput(player: Player, value: unknown)
-	if typeof(value) ~= "number" or value ~= value then
+-- Kliknięcie. clientTime = czas serwera widziany przez klienta w chwili kliknięcia.
+-- Serwer przyjmuje go tylko w małym oknie (kompensacja opóźnienia sieci).
+local function onTap(player: Player, clientTime: unknown)
+	if typeof(clientTime) ~= "number" or clientTime ~= clientTime then
 		return
 	end
 	if not inputLimiter:check(player) then
@@ -241,11 +234,21 @@ local function onInput(player: Player, value: unknown)
 		return
 	end
 	local tNow = now()
-	local elapsed = math.min(tNow - a.LastInputTime, 0.5)
-	a.LastInputTime = tNow
-	local s = a.Sim
-	local maxMove = P.MaxSpeed * elapsed + P.InputSlack
-	s.Indicator = math.clamp(math.clamp(value, 0, 1), s.Indicator - maxMove, s.Indicator + maxMove)
+	local lagComp = math.min(player:GetNetworkPing() + 0.1, P.MaxLagComp)
+	local t = math.clamp(clientTime, tNow - lagComp, tNow)
+	a.Seq += 1
+	if t < a.LastTap + P.TapMinInterval then
+		sendState(player, a)
+		return
+	end
+	a.LastTap = t
+	local result = PullSim.tap(a.Sim, t)
+	sendState(player, a, result)
+	if a.Sim.Progress >= 1 then
+		finish(player, "Success")
+	elseif a.Sim.Progress <= 0 then
+		finish(player, "Escaped")
+	end
 end
 
 local function step(dt: number)
@@ -257,25 +260,13 @@ local function step(dt: number)
 			continue
 		end
 		local s = a.Sim
-		PullSim.stepZone(s, dt)
-		if tNow >= a.NextRetarget then
-			PullSim.retarget(s, a.Rng)
-			local wait = a.Rng:NextNumber(P.ZoneRetargetMin, P.ZoneRetargetMax) / math.sqrt(a.Weight)
-			a.NextRetarget = tNow + wait
-		end
-		if PullSim.inZone(s) then
-			s.Progress = math.min(1, s.Progress + a.Gain * dt)
-		elseif tNow - a.StartTime > P.GraceTime then
-			s.Progress = math.max(0, s.Progress - P.ProgressLoss * dt)
-		end
-
-		if s.Progress >= 1 then
-			sendState(player, a)
-			finish(player, "Success")
-			continue
-		elseif s.Progress <= 0 then
-			finish(player, "Escaped")
-			continue
+		-- nic nie klikasz = ciało powoli się wyrywa
+		if tNow - a.LastTap > P.DecayDelay then
+			s.Progress = math.max(0, s.Progress - P.Decay * dt)
+			if s.Progress <= 0 then
+				finish(player, "Escaped")
+				continue
+			end
 		end
 
 		-- gracz odszedł za daleko od ciała
@@ -301,7 +292,7 @@ end
 
 function PullService.start()
 	Remotes.event("RequestPull").OnServerEvent:Connect(onRequest)
-	Remotes.event("PullInput").OnServerEvent:Connect(onInput)
+	Remotes.event("PullInput").OnServerEvent:Connect(onTap)
 	Remotes.event("CancelPull").OnServerEvent:Connect(function(player)
 		finish(player, "Cancelled")
 	end)

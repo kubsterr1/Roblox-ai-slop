@@ -116,30 +116,33 @@ Config.Spawn = {
 
 -- Pasek napięcia (wartości 0..1, czas w sekundach) ----------------------------
 Config.Pull = {
-	StateRate = 15, -- ile razy na sekundę serwer wysyła stan paska
-	LiftAccel = 3.4, -- przyspieszenie w górę, gdy trzymasz
-	Gravity = 2.6, -- przyspieszenie w dół, gdy puszczasz
-	MaxSpeed = 1.15, -- maks. prędkość wskaźnika
-	Bounce = 0.25, -- odbicie od krawędzi paska (0 = brak)
-	ZoneWidthBase = 0.22, -- szerokość zielonego pola przy sile 1
+	-- Mini-gra "na wyczucie": wskaźnik jeździ lewo-prawo, kliknij gdy jest w zielonym polu.
+	StateRate = 10, -- ile razy na sekundę serwer wysyła stan
+	MarkerSpeed = 1.1, -- szerokości paska na sekundę (Common)
+	MarkerSpeedPerWeight = 0.35, -- cięższe (rzadsze) ciała = szybszy wskaźnik
+	SpeedUpPerHit = 1.05, -- po każdym trafieniu wskaźnik lekko przyspiesza
+	ZoneWidthBase = 0.26, -- szerokość zielonego pola przy sile 1 (część paska)
 	ZoneWidthPerStrength = 0.004, -- dodatkowa szerokość za każdy punkt siły
-	ZoneWidthMax = 0.42,
-	ZoneSpeedBase = 0.32, -- prędkość zielonego pola przy wadze 1
-	ZoneRetargetMin = 0.7, -- co ile sekund pole wybiera nowy cel (min)
-	ZoneRetargetMax = 1.8,
-	ProgressStart = 0.25, -- postęp na starcie
-	GraceTime = 1.2, -- przez tyle sekund na starcie postęp nie spada
-	ProgressGain = 0.2, -- postęp/s, gdy wskaźnik jest w polu (przy sile 1)
-	ProgressGainPerStrength = 0.003,
-	ProgressLoss = 0.11, -- utrata postępu/s poza polem
+	ZoneWidthMax = 0.45,
+	PerfectFraction = 0.32, -- złoty środek "Perfect" (część zielonego pola)
+	ProgressStart = 0.1, -- postęp na starcie
+	HitGain = 0.2, -- postęp za trafienie (Common, siła 1)
+	HitGainPerStrength = 0.003,
+	PerfectBonus = 1.6, -- mnożnik za "Perfect"
+	MissLoss = 0.1, -- utrata postępu za pudło
+	MissStun = 0.4, -- po pudle przez tyle sekund kliknięcia nic nie robią
+	DecayDelay = 1.6, -- po tylu sekundach bez kliknięcia ciało zaczyna uciekać
+	Decay = 0.05, -- utrata postępu/s, gdy nic nie klikasz
+	TapMinInterval = 0.12, -- najkrótszy odstęp między kliknięciami
+	MaxLagComp = 0.3, -- maks. kompensacja opóźnienia sieci przy ocenie kliknięcia (s)
 	PullInCurve = 0.55, -- jak blisko gracza ciało podlatuje w trakcie (0..1)
 	ShrinkAtEnd = 0.5, -- skala ciała przy 100% (przed lotem na piedestał)
 	LandTime = 1.1, -- lot z nieba na piedestał (s)
 	MaxDistanceSlack = 140, -- tolerancja odległości gracz–ciało ponad strefę
 	PullerWalkSpeed = 6, -- prędkość chodzenia w trakcie ciągnięcia
 	RequestCooldown = 0.25,
-	InputMaxPerSecond = 30,
-	InputSlack = 0.04, -- zapas ruchu wskaźnika między pakietami
+	InputMaxPerSecond = 15,
+	PickRadiusPx = 90, -- kliknięcie obok ciała (w pikselach) też je wybiera
 }
 
 -- Waga ciała według rzadkości: wyższa = szybsze i bardziej nerwowe zielone pole.

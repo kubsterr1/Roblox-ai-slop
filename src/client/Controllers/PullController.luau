@@ -1,38 +1,44 @@
 --!strict
--- Pasek napięcia u klienta.
--- Wskaźnik liczy klient (reaguje od razu, bez opóźnienia sieci) i wysyła jego pozycję 20×/s.
--- Serwer sprawdza, czy wskaźnik nie ruszył się szybciej niż pozwala fizyka, i sam liczy
--- zielone pole oraz postęp (serwer decyduje o wyniku).
+-- Mini-gra przyciągania u klienta.
+-- Wskaźnik liczy się z czasu (Util/PullSim), więc klient pokazuje go płynnie bez czekania na sieć.
+-- Kliknięcie: klient od razu pokazuje wynik (przewidywanie) i wysyła czas kliknięcia;
+-- serwer ocenia je sam i odsyła prawdziwy stan.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local PullSim = require(ReplicatedStorage.Shared.Util.PullSim)
 local Strings = require(ReplicatedStorage.Shared.Strings)
-local TensionBar = require(script.Parent.Parent.UI.TensionBar)
+local PullMeter = require(script.Parent.Parent.UI.PullMeter)
 local Toast = require(script.Parent.Parent.UI.Toast)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local PullController = {}
 
 local IS_STUDIO = RunService:IsStudio()
-local SEND_INTERVAL = 1 / 20
+local P = Config.Pull
 
 local sim: Types.PullSimState? = nil
 local bodyId: string? = nil
-local serverProgress = 0
 local displayProgress = 0
-local holding = false
 local pendingRequest: number? = nil
 local successCount = 0
-local sendTimer = 0
--- ciała, których ciągnięcie już się skończyło (spóźnione pakiety PullState są ignorowane)
+local sentTaps = 0 -- ile kliknięć wysłaliśmy w tym ciągnięciu
+local lastTap = 0
+-- ciała, których ciągnięcie już się skończyło (spóźnione pakiety są ignorowane)
 local finished: { [string]: boolean } = {}
 
 local endedListeners: { (reason: string, id: string) -> () } = {}
+local tapListeners: { (result: string) -> () } = {}
+
+local function serverNow(): number
+	return Workspace:GetServerTimeNow()
+end
 
 function PullController.isActive(): boolean
 	return sim ~= nil
@@ -50,27 +56,24 @@ function PullController.getProgress(): number
 	return displayProgress
 end
 
+-- false tuż po pudle (ciało się szarpie)
 function PullController.inZone(): boolean
-	return sim ~= nil and PullSim.inZone(sim)
+	return sim ~= nil and serverNow() >= sim.StunUntil
 end
 
 function PullController.onEnded(fn: (reason: string, id: string) -> ())
 	table.insert(endedListeners, fn)
 end
 
-function PullController.setHolding(value: boolean)
-	holding = value
-	if sim then
-		sim.Holding = value
-	end
+function PullController.onTap(fn: (result: string) -> ())
+	table.insert(tapListeners, fn)
 end
 
-function PullController.request(id: string, holdNow: boolean)
+function PullController.request(id: string)
 	if PullController.isBusy() then
 		return
 	end
 	pendingRequest = os.clock()
-	holding = holdNow
 	Remotes.event("RequestPull"):FireServer(id)
 end
 
@@ -80,45 +83,65 @@ function PullController.cancel()
 	end
 end
 
-local function onState(packet: Types.PullStatePacket)
-	if typeof(packet) ~= "table" then
+-- Kliknięcie w trakcie ciągnięcia.
+function PullController.tap()
+	local s = sim
+	if not s then
 		return
 	end
-	if finished[packet.BodyId] then
+	local t = serverNow()
+	if t - lastTap < P.TapMinInterval then
+		return
+	end
+	lastTap = t
+	local result = PullSim.tap(s, t)
+	if result == "Stunned" then
+		PullMeter.feedback(result)
+		return
+	end
+	sentTaps += 1
+	Remotes.event("PullInput"):FireServer(t)
+	PullMeter.feedback(result)
+	for _, fn in tapListeners do
+		task.spawn(fn, result)
+	end
+end
+
+local function copyState(s: Types.PullSimState, packet: Types.PullStatePacket)
+	s.ZoneCenter = packet.ZoneCenter
+	s.ZoneWidth = packet.ZoneWidth
+	s.PerfectWidth = packet.PerfectWidth
+	s.Phase0 = packet.Phase0
+	s.T0 = packet.T0
+	s.Speed = packet.Speed
+	s.Progress = packet.Progress
+	s.StunUntil = packet.StunUntil
+	s.Gain = packet.Gain
+end
+
+local function onState(packet: Types.PullStatePacket)
+	if typeof(packet) ~= "table" or finished[packet.BodyId] then
 		return
 	end
 	if not sim or bodyId ~= packet.BodyId then
 		-- nowe ciągnięcie
 		bodyId = packet.BodyId
 		pendingRequest = nil
-		sendTimer = 0
-		sim = {
-			Indicator = packet.Indicator,
-			Velocity = packet.Velocity,
-			ZoneCenter = packet.ZoneCenter,
-			ZoneTarget = packet.ZoneTarget,
-			ZoneWidth = packet.ZoneWidth,
-			ZoneSpeed = packet.ZoneSpeed,
-			Progress = packet.Progress,
-			Holding = holding,
-		}
-		serverProgress = packet.Progress
+		sentTaps = 0
+		lastTap = 0
+		local s = {} :: any
+		copyState(s, packet)
+		sim = s
 		displayProgress = packet.Progress
-		TensionBar.show(successCount < 3)
+		PullMeter.show(successCount < 3)
 		return
 	end
-	local s = sim :: Types.PullSimState
-	-- zielone pole należy do serwera: delikatna korekta
-	s.ZoneCenter += (packet.ZoneCenter - s.ZoneCenter) * 0.5
-	s.ZoneTarget = packet.ZoneTarget
-	s.ZoneSpeed = packet.ZoneSpeed
-	s.ZoneWidth = packet.ZoneWidth
-	-- serwer przyciął wskaźnik (np. po lagu): przyjmij jego wartość
-	if math.abs(packet.Indicator - s.Indicator) > 0.25 then
-		s.Indicator = packet.Indicator
-		s.Velocity = 0
+	-- stan serwera, który nie zna jeszcze naszych ostatnich kliknięć, pomijamy
+	-- (inaczej przewidywanie "cofałoby się")
+	if packet.Seq < sentTaps then
+		return
 	end
-	serverProgress = packet.Progress
+	copyState(sim :: Types.PullSimState, packet)
 end
 
 local function onEnded(reason: string, id: string)
@@ -129,14 +152,13 @@ local function onEnded(reason: string, id: string)
 	sim = nil
 	bodyId = nil
 	pendingRequest = nil
-	holding = false
 	local success = reason == "Success"
 	if success then
 		successCount += 1
 		displayProgress = 1
 		Toast.show(Strings.Pulled, Theme.Colors.Green)
 	end
-	TensionBar.hide(success)
+	PullMeter.hide(success)
 	for _, fn in endedListeners do
 		task.spawn(fn, reason, id)
 	end
@@ -147,26 +169,27 @@ local function step(dt: number)
 	if not s then
 		return
 	end
-	-- tylko w Studio: automatyczne granie paskiem (do testów i zrzutów ekranu)
+	local t = serverNow()
+	-- tylko w Studio: automatyczne klikanie (do testów i zrzutów ekranu)
 	if IS_STUDIO and Players.LocalPlayer:GetAttribute("DebugAutoPull") then
-		local aim = s.ZoneCenter - s.Velocity * 0.25
-		PullController.setHolding(s.Indicator < aim)
+		if PullSim.judge(s, t) == "Perfect" and t - lastTap > 0.3 then
+			PullController.tap()
+		end
 	end
-	PullSim.stepIndicator(s, dt)
-	PullSim.stepZone(s, dt)
-
-	sendTimer += dt
-	if sendTimer >= SEND_INTERVAL then
-		sendTimer = 0
-		Remotes.event("PullInput"):FireServer(s.Indicator)
-	end
-
-	displayProgress += (serverProgress - displayProgress) * math.min(1, dt * 10)
-	TensionBar.update(dt, s.Indicator, s.ZoneCenter, s.ZoneWidth, displayProgress)
+	displayProgress += (s.Progress - displayProgress) * math.min(1, dt * 12)
+	PullMeter.update(
+		dt,
+		PullSim.markerAt(s, t),
+		s.ZoneCenter,
+		s.ZoneWidth,
+		s.PerfectWidth,
+		displayProgress,
+		t < s.StunUntil
+	)
 end
 
 function PullController.init(gui: ScreenGui)
-	TensionBar.init(gui, PullController.cancel)
+	PullMeter.init(gui, PullController.cancel)
 	Remotes.unreliable("PullState").OnClientEvent:Connect(onState)
 	Remotes.event("PullEnded").OnClientEvent:Connect(onEnded)
 	RunService.PreRender:Connect(step)

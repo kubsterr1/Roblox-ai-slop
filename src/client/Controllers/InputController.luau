@@ -1,6 +1,6 @@
 --!strict
--- Sterowanie: komputer (kursor + przytrzymanie LPM), telefon (tapnij ciało, trzymaj PULL),
--- pad (R2 = ciągnij najbliższe ciało przed kamerą).
+-- Sterowanie: komputer (kliknij ciało), telefon (tapnij ciało lub PULL),
+-- pad (R2 = ciągnij najbliższe ciało przed kamerą). W trakcie: klik/tap/E/R2 = szarpnięcie.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Gauntlets = require(ReplicatedStorage.Shared.Data.Gauntlets)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -68,9 +69,57 @@ local function raycastFrom(ray: Ray): Hit?
 	return { Kind = "Orb" }
 end
 
+local function mouseRay(pos: Vector2): Ray
+	return camera():ViewportPointToRay(pos.X, pos.Y)
+end
+
+-- Punkt świata na ekranie (inset = współrzędne myszy, bez = współrzędne dotyku).
+local function project(cam: Camera, world: Vector3, inset: boolean): (Vector2, boolean)
+	local p: Vector3, onScreen: boolean
+	if inset then
+		p, onScreen = cam:WorldToViewportPoint(world)
+	else
+		p, onScreen = cam:WorldToScreenPoint(world)
+	end
+	return Vector2.new(p.X, p.Y), onScreen and p.Z > 0
+end
+
+-- Ciało najbliżej punktu na ekranie (kliknięcie obok też się liczy).
+local function nearestOnScreen(screenPos: Vector2, inset: boolean): string?
+	local cam = camera()
+	local best: string? = nil
+	local bestDist = Config.Pull.PickRadiusPx
+	for id, v in BodyController.all() do
+		if canPull(v.Data) then
+			local world = v.Model:GetPivot().Position
+			local p, onScreen = project(cam, world, inset)
+			if onScreen then
+				local size = (v.Data:GetAttribute("Size") :: number?) or 10
+				local edge = project(cam, world + cam.CFrame.RightVector * size / 2, inset)
+				local dist = (p - screenPos).Magnitude - (edge - p).Magnitude
+				if dist < bestDist then
+					bestDist = dist
+					best = id
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- Co jest pod punktem ekranu: najpierw dokładny raycast, potem najbliższe ciało w promieniu.
+local function pickAt(ray: Ray, screenPos: Vector2, inset: boolean): Hit?
+	local hit = raycastFrom(ray)
+	if hit then
+		return hit
+	end
+	local id = nearestOnScreen(screenPos, inset)
+	return if id then { Kind = "Body", Id = id } :: Hit else nil
+end
+
 local function mouseHit(): Hit?
 	local pos = UserInputService:GetMouseLocation()
-	return raycastFrom(camera():ViewportPointToRay(pos.X, pos.Y))
+	return pickAt(mouseRay(pos), pos, true)
 end
 
 -- Najlepsze ciało w pobliżu środka ekranu (dla przycisku PULL i pada).
@@ -102,47 +151,42 @@ local function crack()
 	Remotes.event("CrackOrb"):FireServer()
 end
 
-local function tryStart(hit: Hit?, holdNow: boolean): boolean
+local function tryStart(hit: Hit?)
 	if not hit then
-		return false
+		return
 	end
 	if hit.Kind == "Orb" then
 		crack()
-		return true
+		return
 	end
 	local v = BodyController.get(hit.Id)
 	if not v then
-		return false
+		return
 	end
 	if (v.Data:GetAttribute("Zone") :: number) > myMaxZone() then
 		Toast.show(Strings.TooFar)
-		return true
+		return
 	end
 	if not canPull(v.Data) then
 		Toast.show(Strings.OwnerLocked)
-		return true
+		return
 	end
-	PullController.request(hit.Id, holdNow)
-	return true
+	PullController.request(hit.Id)
 end
 
--- przycisk PULL i R2: trzymasz = ciągniesz; bez celu wybiera ciało przed kamerą
-local function holdDown()
+-- przycisk PULL i R2: w trakcie = kliknięcie; bez celu wybiera ciało przed kamerą
+local function pullButton()
 	if PullController.isActive() then
-		PullController.setHolding(true)
+		PullController.tap()
 		return
 	end
 	local id = autoTarget()
 	if id then
-		PullController.request(id, true)
+		PullController.request(id)
 	else
 		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 		Toast.show(if touch then Strings.TapToTarget else Strings.AimAndHold)
 	end
-end
-
-local function holdUp()
-	PullController.setHolding(false)
 end
 
 local function trackOrbs()
@@ -173,7 +217,7 @@ end
 
 function InputController.init(gui: ScreenGui)
 	trackOrbs()
-	PullButton.init(gui, holdDown, holdUp)
+	PullButton.init(gui, pullButton, function() end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
@@ -181,30 +225,27 @@ function InputController.init(gui: ScreenGui)
 		end
 		local t = input.UserInputType
 		if t == Enum.UserInputType.MouseButton1 then
+			-- w trakcie ciągnięcia klik w dowolnym miejscu = szarpnięcie (cel jest zablokowany)
 			if PullController.isActive() then
-				PullController.setHolding(true)
+				PullController.tap()
 			else
-				tryStart(mouseHit(), true)
+				tryStart(mouseHit())
 			end
 		elseif t == Enum.UserInputType.Touch then
-			if not PullController.isActive() then
-				local ray = camera():ScreenPointToRay(input.Position.X, input.Position.Y)
-				tryStart(raycastFrom(ray), false)
+			if PullController.isActive() then
+				PullController.tap()
+			else
+				local pos = Vector2.new(input.Position.X, input.Position.Y)
+				tryStart(pickAt(camera():ScreenPointToRay(pos.X, pos.Y), pos, false))
 			end
-		elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
-			holdDown()
+		elseif input.KeyCode == Enum.KeyCode.ButtonR2 or input.KeyCode == Enum.KeyCode.E then
+			pullButton()
 		elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonB then
 			PullController.cancel()
 		elseif input.KeyCode == Enum.KeyCode.ButtonX then
 			crack()
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2 then
-			holdUp()
-		end
-	end)
-	UserInputService.WindowFocusReleased:Connect(holdUp)
 
 	-- podświetlenie ciała pod kursorem (komputer)
 	RunService.PreRender:Connect(function()

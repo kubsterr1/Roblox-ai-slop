@@ -468,6 +468,13 @@ function EffectsController.init()
 	end)
 	RunService.PreRender:Connect(updateArms)
 
+	PullController.onTap(function(result)
+		if result == "Perfect" then
+			EffectsController.shake(0.22, 0.12)
+		elseif result == "Hit" then
+			EffectsController.shake(0.12, 0.08)
+		end
+	end)
 	PullController.onEnded(function(reason)
 		if reason == "Success" then
 			EffectsController.shake(0.25, 0.2)

@@ -1,6 +1,7 @@
 --!strict
--- Fizyka paska napięcia. Serwer to źródło prawdy; klient liczy to samo lokalnie,
--- żeby wskaźnik ruszał się płynnie bez czekania na sieć.
+-- Mini-gra przyciągania "na wyczucie": wskaźnik jeździ lewo-prawo po pasku,
+-- gracz klika, gdy wskaźnik jest w zielonym polu. Ruch wskaźnika zależy tylko od czasu,
+-- więc serwer i klient liczą dokładnie to samo. Serwer ocenia kliknięcia i decyduje o wyniku.
 
 local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
@@ -9,65 +10,80 @@ local PullSim = {}
 
 local P = Config.Pull
 
+export type TapResult = "Perfect" | "Hit" | "Miss" | "Stunned"
+
 function PullSim.zoneWidth(strength: number): number
 	return math.min(P.ZoneWidthBase + P.ZoneWidthPerStrength * (strength - 1), P.ZoneWidthMax)
 end
 
-function PullSim.new(strength: number, weight: number): Types.PullSimState
+function PullSim.markerSpeed(weight: number): number
+	return P.MarkerSpeed * (1 + P.MarkerSpeedPerWeight * (weight - 1))
+end
+
+function PullSim.new(strength: number, weight: number, gain: number, t: number, rng: Random): Types.PullSimState
 	local width = PullSim.zoneWidth(strength)
 	return {
-		Indicator = 0.35,
-		Velocity = 0,
-		ZoneCenter = 0.5,
-		ZoneTarget = 0.5,
+		ZoneCenter = rng:NextNumber(0.35, 0.65),
 		ZoneWidth = width,
-		ZoneSpeed = P.ZoneSpeedBase * weight,
+		PerfectWidth = width * P.PerfectFraction,
+		-- start po lewej stronie, jedzie w prawo
+		Phase0 = 0.05,
+		T0 = t,
+		Speed = PullSim.markerSpeed(weight),
 		Progress = P.ProgressStart,
-		Holding = false,
+		StunUntil = 0,
+		Gain = gain,
 	}
 end
 
--- Ruch wskaźnika: trzymasz = leci w górę, puszczasz = spada.
-function PullSim.stepIndicator(s: Types.PullSimState, dt: number)
-	local accel = if s.Holding then P.LiftAccel else -P.Gravity
-	s.Velocity = math.clamp(s.Velocity + accel * dt, -P.MaxSpeed, P.MaxSpeed)
-	s.Indicator += s.Velocity * dt
-	if s.Indicator < 0 then
-		s.Indicator = 0
-		s.Velocity = -s.Velocity * P.Bounce
-	elseif s.Indicator > 1 then
-		s.Indicator = 1
-		s.Velocity = -s.Velocity * P.Bounce
-	end
+-- faza 0..2 (0→1 = w prawo, 1→2 = w lewo)
+function PullSim.phaseAt(s: Types.PullSimState, t: number): number
+	return (s.Phase0 + (t - s.T0) * s.Speed) % 2
 end
 
--- Ruch zielonego pola w stronę celu.
-function PullSim.stepZone(s: Types.PullSimState, dt: number)
-	local diff = s.ZoneTarget - s.ZoneCenter
-	local step = s.ZoneSpeed * dt
-	if math.abs(diff) <= step then
-		s.ZoneCenter = s.ZoneTarget
+-- pozycja wskaźnika 0..1
+function PullSim.markerAt(s: Types.PullSimState, t: number): number
+	local phase = PullSim.phaseAt(s, t)
+	return if phase <= 1 then phase else 2 - phase
+end
+
+function PullSim.inZone(s: Types.PullSimState, t: number): boolean
+	return math.abs(PullSim.markerAt(s, t) - s.ZoneCenter) <= s.ZoneWidth / 2
+end
+
+function PullSim.judge(s: Types.PullSimState, t: number): TapResult
+	if t < s.StunUntil then
+		return "Stunned"
+	end
+	local d = math.abs(PullSim.markerAt(s, t) - s.ZoneCenter)
+	if d <= s.PerfectWidth / 2 then
+		return "Perfect"
+	elseif d <= s.ZoneWidth / 2 then
+		return "Hit"
+	end
+	return "Miss"
+end
+
+-- Kliknięcie w chwili t: ocenia i zmienia stan. Zwraca wynik.
+function PullSim.tap(s: Types.PullSimState, t: number): TapResult
+	local result = PullSim.judge(s, t)
+	if result == "Stunned" then
+		return result
+	end
+	-- "przypnij" wskaźnik w chwili kliknięcia, żeby zmiana prędkości nie powodowała skoku
+	s.Phase0 = PullSim.phaseAt(s, t)
+	s.T0 = t
+	if result == "Perfect" then
+		s.Progress = math.min(1, s.Progress + s.Gain * P.PerfectBonus)
+		s.Speed *= P.SpeedUpPerHit
+	elseif result == "Hit" then
+		s.Progress = math.min(1, s.Progress + s.Gain)
+		s.Speed *= P.SpeedUpPerHit
 	else
-		s.ZoneCenter += math.sign(diff) * step
+		s.Progress = math.max(0, s.Progress - P.MissLoss)
+		s.StunUntil = t + P.MissStun
 	end
-end
-
-function PullSim.inZone(s: Types.PullSimState): boolean
-	return math.abs(s.Indicator - s.ZoneCenter) <= s.ZoneWidth / 2
-end
-
--- Nowy losowy cel dla zielonego pola (tylko serwer).
-function PullSim.retarget(s: Types.PullSimState, rng: Random)
-	local half = s.ZoneWidth / 2
-	-- skacz co najmniej o 0.15, żeby było co robić
-	local target = s.ZoneCenter
-	for _ = 1, 6 do
-		target = rng:NextNumber(half, 1 - half)
-		if math.abs(target - s.ZoneCenter) > 0.15 then
-			break
-		end
-	end
-	s.ZoneTarget = target
+	return result
 end
 
 return PullSim
