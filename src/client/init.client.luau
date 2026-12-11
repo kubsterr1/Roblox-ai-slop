@@ -13,6 +13,7 @@ local PullController = require(script.Controllers.PullController)
 local BodyController = require(script.Controllers.BodyController)
 local InputController = require(script.Controllers.InputController)
 local EffectsController = require(script.Controllers.EffectsController)
+local CreatureController = require(script.Controllers.CreatureController)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -29,5 +30,6 @@ PullController.init(gui)
 BodyController.init()
 InputController.init(gui)
 EffectsController.init()
+CreatureController.init(gui)
 
 print(`[Client] {Config.GAME_NAME} v{Config.VERSION}`)

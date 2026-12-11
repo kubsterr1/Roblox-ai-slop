@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Parts = require(ReplicatedStorage.Shared.Builders.Parts)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 
 local MapBuilder = {}
 
@@ -241,6 +242,87 @@ local function buildBase(parent: Instance, index: number): Model
 		label.Text = ""
 		label.Parent = gui
 	end
+
+	-- stojaki na stworki: łuk wokół środka bazy, pierwsze po bokach piedestału
+	local S = Config.Stands
+	local stands = Instance.new("Folder")
+	stands.Name = "Stands"
+	stands.Parent = base
+	for i = 1, S.Max do
+		local k = math.ceil(i / 2)
+		local side = if i % 2 == 1 then 1 else -1
+		local deg = side * (S.FirstAngle + (k - 1) * S.AngleStep)
+		local pos = (frame * CFrame.Angles(0, math.rad(deg), 0) * CFrame.new(0, 0, -S.RingRadius)).Position
+		-- stworek patrzy w stronę środka bazy
+		local standFrame = CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z))
+		local stand = Instance.new("Model")
+		stand.Name = "Stand" .. i
+		stand:SetAttribute("Index", i)
+		local pad = Parts.cylinderY({
+			Name = "Pad",
+			Size = Vector3.new(4, 0.8, 4),
+			CFrame = standFrame * CFrame.new(0, 0.4, 0),
+			Color = Color3.fromRGB(255, 255, 255),
+			Parent = stand,
+		})
+		Parts.cylinderY({
+			Name = "Rim",
+			Size = Vector3.new(4.4, 0.3, 4.4),
+			CFrame = standFrame * CFrame.new(0, 0.15, 0),
+			Color = color,
+			Material = Enum.Material.Neon,
+			Parent = stand,
+		})
+		-- niewidzialny znacznik: tu stoi stworek (stopy), przodem do środka bazy
+		local spot = Parts.make({
+			Name = "Spot",
+			Size = Vector3.one,
+			CFrame = standFrame * CFrame.new(0, 0.8, 0),
+			Transparency = 1,
+			Parent = stand,
+		})
+		spot:SetAttribute("Spot", true)
+		stand.PrimaryPart = pad
+		stand.Parent = stands
+	end
+
+	-- pole "Zbierz" za miejscem spawnu (dotknij = zbierasz kasę)
+	local collect = Parts.cylinderY({
+		Name = "CollectPad",
+		Size = Vector3.new(6, 0.5, 6),
+		CFrame = frame * CFrame.new(0, 0.3, S.CollectOffset),
+		Color = Color3.fromRGB(90, 255, 140),
+		Material = Enum.Material.Neon,
+		Parent = base,
+	})
+	collect.CanTouch = true
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "CollectGui"
+	billboard.Size = UDim2.fromScale(7, 3)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+	billboard.MaxDistance = 90
+	billboard.LightInfluence = 0
+	billboard.Parent = collect
+	local amount = Instance.new("TextLabel")
+	amount.Name = "Amount"
+	amount.Size = UDim2.fromScale(1, 0.6)
+	amount.BackgroundTransparency = 1
+	amount.Font = Enum.Font.FredokaOne
+	amount.TextScaled = true
+	amount.TextColor3 = Color3.fromRGB(120, 255, 150)
+	amount.Text = "$0"
+	amount.Parent = billboard
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2.5
+	stroke.Color = Color3.fromRGB(20, 60, 30)
+	stroke.Parent = amount
+	local caption = amount:Clone()
+	caption.Name = "Caption"
+	caption.Position = UDim2.fromScale(0, 0.6)
+	caption.Size = UDim2.fromScale(1, 0.4)
+	caption.TextColor3 = Color3.new(1, 1, 1)
+	caption.Text = Strings.Collect
+	caption.Parent = billboard
 
 	-- miejsce pojawiania się gracza
 	local spawnPart = Instance.new("Part")

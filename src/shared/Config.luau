@@ -179,4 +179,46 @@ Config.Player = {
 	WalkSpeed = 18,
 }
 
+-- Stworki ---------------------------------------------------------------------
+Config.Creatures = {
+	BaseScale = 1.3, -- skala modelu przy rozmiarze Normal
+	-- zarobek na sekundę dla rzadkości (przed mnożnikami)
+	BaseEarn = {
+		Common = 1,
+		Uncommon = 3,
+		Rare = 10,
+		Epic = 35,
+		Legendary = 120,
+		Mythic = 500,
+		Secret = 2000,
+	} :: { [string]: number },
+	SellMultiplier = 30, -- sprzedaż = 30 × zarobek na sekundę
+	Sizes = {
+		{ Id = "Mini", Mult = 0.75, Scale = 0.75, Weight = 30 },
+		{ Id = "Normal", Mult = 1, Scale = 1, Weight = 50 },
+		{ Id = "Big", Mult = 1.5, Scale = 1.35, Weight = 17 },
+		{ Id = "Huge", Mult = 3, Scale = 2, Weight = 3 },
+	},
+	MutationChance = 0.05, -- szansa na jakąkolwiek mutację
+	Mutations = {
+		{ Id = "Gold", Mult = 2, Weight = 50, Color = Color3.fromRGB(255, 205, 60) },
+		{ Id = "Ice", Mult = 1.5, Weight = 30, Color = Color3.fromRGB(160, 230, 255) },
+		{ Id = "Rainbow", Mult = 3, Weight = 15, Color = Color3.fromRGB(255, 120, 220) },
+		{ Id = "Glitch", Mult = 5, Weight = 5, Color = Color3.fromRGB(80, 255, 230) },
+		-- tylko w trakcie wydarzenia Zaćmienie (kamień 5)
+		{ Id = "Eclipse", Mult = 8, Weight = 0, Color = Color3.fromRGB(255, 140, 40) },
+	},
+}
+
+-- Stojaki i zbieranie kasy ---------------------------------------------------
+Config.Stands = {
+	Start = 6, -- stojaki na start
+	Max = 20,
+	RingRadius = 19.5, -- odległość stojaka od środka bazy
+	FirstAngle = 40, -- kąt pierwszej pary stojaków od kierunku nieba (stopnie)
+	AngleStep = 14,
+	CollectOffset = 11, -- pole "Zbierz" za miejscem spawnu
+	TickInterval = 1, -- co ile sekund stworki zarabiają
+}
+
 return Config

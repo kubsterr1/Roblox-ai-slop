@@ -1,5 +1,6 @@
 --!strict
--- Kula na piedestale i jej pękanie. (Kamień 2: losowanie stworka po pęknięciu.)
+-- Kula na piedestale i jej pękanie. Po pęknięciu losuje stworka (rzadkość = rzadkość kuli)
+-- i wysyła graczowi ekran odkrycia.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,7 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local BodyBuilder = require(ReplicatedStorage.Shared.Builders.BodyBuilder)
+local CreatureMath = require(ReplicatedStorage.Shared.Util.CreatureMath)
 local BaseService = require(script.Parent.BaseService)
+local StandService = require(script.Parent.StandService)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
 
 type OrbState = {
@@ -22,6 +25,7 @@ local RevealService = {}
 
 local orbs: { [Player]: OrbState } = {}
 local crackLimiter = RateLimiter.new(Config.Orb.CrackMaxPerSecond)
+local rng = Random.new()
 
 function RevealService.hasOrb(player: Player): boolean
 	return orbs[player] ~= nil
@@ -66,6 +70,15 @@ local function onCrack(player: Player)
 		orbs[player] = nil
 		orb.Model:Destroy()
 		Remotes.event("OrbCracked"):FireAllClients(pos, orb.Rarity, player.UserId)
+		local entry = {
+			Id = CreatureMath.rollCreature(rng, orb.Rarity),
+			Size = CreatureMath.rollSize(rng),
+			Mutation = CreatureMath.rollMutation(rng, 1, false),
+		}
+		local uid, standIndex = StandService.give(player, entry)
+		if uid then
+			Remotes.event("Reveal"):FireClient(player, uid, entry, standIndex)
+		end
 	end
 end
 

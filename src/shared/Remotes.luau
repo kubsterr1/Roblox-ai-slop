@@ -12,10 +12,15 @@ local RELIABLE = {
 	"PullInput",
 	"CancelPull",
 	"CrackOrb",
+	"PlaceCreature",
+	"RemoveCreature",
+	"SellCreature",
 	-- serwer -> klient
 	"PullEnded",
 	"OrbCracked",
 	"Notify",
+	"Reveal",
+	"DataChanged",
 }
 
 -- częste pakiety, które mogą zginąć (nowszy i tak zaraz przyjdzie)

@@ -24,6 +24,20 @@ export type PullStatePacket = PullSimState & {
 	Result: string?, -- "Perfect" | "Hit" | "Miss" | nil
 }
 
+-- Stworek w ekwipunku gracza.
+export type CreatureEntry = {
+	Id: string,
+	Size: string, -- "Mini" | "Normal" | "Big" | "Huge"
+	Mutation: string, -- "" albo nazwa mutacji
+}
+
+-- Paczka danych gracza wysyłana klientowi (DataChanged).
+export type DataSnapshot = {
+	Inventory: { [string]: CreatureEntry },
+	Stands: { [string]: string }, -- indeks stojaka (jako tekst) -> uid stworka
+	StandCount: number,
+}
+
 export type GauntletDef = {
 	Id: string,
 	Name: string,

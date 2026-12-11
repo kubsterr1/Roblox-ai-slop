@@ -15,7 +15,12 @@ function Format.short(n: number): string
 	end
 	local text
 	if i == 1 then
-		text = tostring(math.floor(n))
+		-- małe liczby z ułamkiem (np. 0.75/s) pokazuj z jednym miejscem po przecinku
+		if n < 100 and n ~= math.floor(n) then
+			text = string.format("%.1f", math.floor(n * 10) / 10)
+		else
+			text = tostring(math.floor(n))
+		end
 	elseif n >= 100 then
 		text = string.format("%d%s", math.floor(n), SUFFIXES[i])
 	else
