@@ -18,6 +18,7 @@ local DataService = require(script.Parent.DataService)
 local BaseService = require(script.Parent.BaseService)
 local BonusService = require(script.Parent.BonusService)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
+local Funnel = require(script.Parent.Parent.Util.Funnel)
 
 local StandService = {}
 
@@ -292,6 +293,7 @@ local function collect(player: Player)
 	DataService.addCash(player, amount)
 	updateCollectLabel(base.Model, profile.Uncollected)
 	Remotes.event("Notify"):FireClient(player, "+$" .. Format.short(amount))
+	Funnel.step(player, "CashCollected")
 end
 
 -- Zarobek na sekundę ze wszystkich odblokowanych stojaków (z mnożnikami gracza).
@@ -322,6 +324,9 @@ local function onBuyStand(player: Player)
 	profile.StandCount += 1
 	player:SetAttribute("StandCount", profile.StandCount)
 	refresh(player)
+	if profile.StandCount == 7 then
+		Funnel.step(player, "SeventhStand")
+	end
 	DataService.sync(player)
 	Remotes.event("Notify"):FireClient(player, Strings.StandBought)
 end

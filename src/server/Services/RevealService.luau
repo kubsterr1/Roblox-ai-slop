@@ -13,6 +13,7 @@ local BaseService = require(script.Parent.BaseService)
 local StandService = require(script.Parent.StandService)
 local BonusService = require(script.Parent.BonusService)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
+local Funnel = require(script.Parent.Parent.Util.Funnel)
 
 type OrbState = {
 	Model: Model,
@@ -81,8 +82,19 @@ local function onCrack(player: Player)
 		orbs[player] = nil
 		orb.Model:Destroy()
 		Remotes.event("OrbCracked"):FireAllClients(pos, orb.Rarity, player.UserId)
+		Funnel.step(player, "FirstCreature")
 		RevealService.giveCreature(player, orb.Rarity, if orb.Golden then 3 else 1)
 	end
+end
+
+-- Czy to wyciągnięcie ogłaszamy całemu serwerowi.
+local rarityRank: { [string]: number } = {}
+for i, r in Config.RarityOrder do
+	rarityRank[r] = i
+end
+local function isBig(rarity: string, mutation: string): boolean
+	local A = Config.Announce
+	return (rarityRank[rarity] or 0) >= (rarityRank[A.MinRarity] or 99) or A.Mutations[mutation] == true
 end
 
 -- Losuje stworka danej rzadkości (rozmiar, mutacja), daje graczowi i pokazuje ekran odkrycia.
@@ -97,6 +109,10 @@ function RevealService.giveCreature(player: Player, rarity: string, mutationLuck
 	local uid, standIndex = StandService.give(player, entry)
 	if uid then
 		Remotes.event("Reveal"):FireClient(player, uid, entry, standIndex)
+		if isBig(rarity, entry.Mutation) then
+			Remotes.event("BigPull")
+				:FireAllClients(player.DisplayName, player.UserId, rarity, entry.Id, entry.Size, entry.Mutation)
+		end
 	end
 end
 

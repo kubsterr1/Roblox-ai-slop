@@ -43,10 +43,10 @@ function SettingsPanel.init(gui: ScreenGui, apply: (Settings) -> ())
 	applyFn = apply
 	panel = Panel.new(gui, "SettingsPanel", Strings.Settings, Theme.Colors.Blue, Vector2.new(0.42, 0.5))
 	for i, row in ROWS do
-		local y = 0.06 + (i - 1) * 0.3
+		local y = 0.05 + (i - 1) * 0.23
 		local rowLabel = Theme.label({
 			Position = UDim2.fromScale(0.04, y),
-			Size = UDim2.fromScale(0.6, 0.2),
+			Size = UDim2.fromScale(0.6, 0.16),
 			Text = row.Text,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = panel.Body,
@@ -58,7 +58,7 @@ function SettingsPanel.init(gui: ScreenGui, apply: (Settings) -> ())
 		local b, label = Panel.button(panel.Body, Strings.On, Theme.Colors.GreenDark, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(0.96, y - 0.02),
-			Size = UDim2.fromScale(0.28, 0.24),
+			Size = UDim2.fromScale(0.28, 0.19),
 		})
 		buttons[row.Key] = { Button = b, Label = label }
 		b.Activated:Connect(function()
@@ -69,6 +69,42 @@ function SettingsPanel.init(gui: ScreenGui, apply: (Settings) -> ())
 			applyFn(current)
 		end)
 	end
+	-- kody (np. z filmów na YouTube/TikTok)
+	local codeY = 0.05 + #ROWS * 0.23 + 0.02
+	local box = Theme.new("TextBox", {
+		Name = "CodeBox",
+		Position = UDim2.fromScale(0.04, codeY),
+		Size = UDim2.fromScale(0.6, 0.19),
+		BackgroundColor3 = Theme.Colors.PanelLight,
+		Font = Theme.Font,
+		PlaceholderText = Strings.CodePlaceholder,
+		PlaceholderColor3 = Color3.fromRGB(190, 180, 230),
+		Text = "",
+		TextColor3 = Theme.Colors.Text,
+		TextScaled = true,
+		ClearTextOnFocus = false,
+		Parent = panel.Body,
+	}, { Theme.corner(0.3), Theme.stroke(2) })
+	local boxCap = Instance.new("UITextSizeConstraint")
+	boxCap.MaxTextSize = 24
+	boxCap.Parent = box
+	local redeem = Panel.button(panel.Body, Strings.Redeem, Theme.Colors.GreenDark, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(0.96, codeY),
+		Size = UDim2.fromScale(0.28, 0.19),
+	})
+	local function send()
+		if box.Text ~= "" then
+			Remotes.event("RedeemCode"):FireServer(box.Text)
+			box.Text = ""
+		end
+	end
+	redeem.Activated:Connect(send)
+	box.FocusLost:Connect(function(enter)
+		if enter then
+			send()
+		end
+	end)
 	panel.OnOpen = refresh
 	applyFn(current)
 end

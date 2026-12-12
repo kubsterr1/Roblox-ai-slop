@@ -29,6 +29,7 @@ local RevealService = require(script.Parent.RevealService)
 local BonusService = require(script.Parent.BonusService)
 local Roll = require(ReplicatedStorage.Shared.Util.Roll)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
+local Funnel = require(script.Parent.Parent.Util.Funnel)
 
 type Active = {
 	BodyId: string,
@@ -231,6 +232,7 @@ local function finish(player: Player, reason: string)
 			body:SetAttribute("Mode", "")
 			body:SetAttribute("State", "Landing")
 			landing[player] = true
+			Funnel.step(player, "BodyPulled")
 			local kind = body:GetAttribute("Kind") :: string
 			local colorIndex = body:GetAttribute("ColorIndex") :: number
 			local golden = body:GetAttribute("Golden") == true
@@ -375,6 +377,7 @@ local function join(player: Player, body: Configuration, humanoid: Humanoid)
 	body:SetAttribute("Mode", mode)
 	startPullPose(player, humanoid)
 	sendState(player, active[player])
+	Funnel.step(player, "PullStarted")
 	sendState(leader, la)
 end
 
@@ -612,6 +615,7 @@ local function onRequest(player: Player, bodyId: unknown)
 	}
 	startPullPose(player, humanoid)
 	sendState(player, active[player])
+	Funnel.step(player, "PullStarted")
 end
 
 -- Kliknięcie. clientTime = czas serwera widziany przez klienta w chwili kliknięcia.

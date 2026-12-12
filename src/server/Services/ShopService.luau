@@ -13,6 +13,7 @@ local GauntletBuilder = require(ReplicatedStorage.Shared.Builders.GauntletBuilde
 local DataService = require(script.Parent.DataService)
 local BaseService = require(script.Parent.BaseService)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
+local Funnel = require(script.Parent.Parent.Util.Funnel)
 
 local ShopService = {}
 
@@ -75,6 +76,9 @@ local function onBuy(player: Player, id: unknown)
 	equip(player, profile, id)
 	DataService.sync(player)
 	notify(player, string.format(Strings.GloveUnlocked, def.Name))
+	if id == "Magnet" or id == "Crystal" or id == "Lava" or id == "Storm" then
+		Funnel.step(player, id .. "Glove")
+	end
 end
 
 local function onEquip(player: Player, id: unknown)

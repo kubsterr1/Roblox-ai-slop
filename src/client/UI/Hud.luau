@@ -6,8 +6,10 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local SocialService = game:GetService("SocialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local Economy = require(ReplicatedStorage.Shared.Util.Economy)
@@ -274,6 +276,44 @@ function Hud.init(gui: ScreenGui, onCreatures: () -> (), onShop: () -> ())
 			Padding = UDim.new(0.03, 0),
 		}),
 	})
+
+	-- zaproś znajomych + bonus za znajomych na serwerze
+	local invite = Theme.new("TextButton", {
+		Name = "InviteButton",
+		Position = UDim2.fromScale(0.02, 4.3),
+		Size = UDim2.fromScale(1.35, 0.55),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Text = "",
+		Parent = left,
+	}, {
+		Theme.corner(0.4),
+		Theme.stroke(2.5),
+		Theme.gradient(Color3.fromRGB(90, 255, 140), Color3.fromRGB(20, 160, 120), 90),
+	})
+	local inviteLabel = Theme.label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.9, 0.7),
+		Text = Strings.Invite,
+		Parent = invite,
+	})
+	local function onFriends()
+		local n = (player:GetAttribute("FriendCount") :: number?) or 0
+		local pct = math.floor(n * Config.Friends.CashPerFriend * 100 + 0.5)
+		inviteLabel.Text = if n > 0 then string.format(Strings.FriendsBonus, pct) else Strings.Invite
+	end
+	player:GetAttributeChangedSignal("FriendCount"):Connect(onFriends)
+	onFriends()
+	invite.Activated:Connect(function()
+		local ok, can = pcall(function()
+			return SocialService:CanSendGameInviteAsync(player)
+		end)
+		if ok and can then
+			pcall(function()
+				SocialService:PromptGameInvite(player)
+			end)
+		end
+	end)
 end
 
 -- Mały kwadratowy przycisk w rzędzie pod statystykami. icon(frame) rysuje ikonkę z kształtów.

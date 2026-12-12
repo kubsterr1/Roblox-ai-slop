@@ -462,6 +462,29 @@ Config.Sounds = {
 	OrbBreakHearDistance = 120, -- dalej nie słychać cudzych kul
 }
 
+-- Paczka startowa pod viral --------------------------------------------------------
+-- Ogłoszenie na cały serwer (baner + czat), gdy ktoś wyciągnie coś bardzo rzadkiego.
+Config.Announce = {
+	MinRarity = "Legendary", -- od tej rzadkości w górę
+	Mutations = { Glitch = true, Eclipse = true } :: { [string]: boolean }, -- albo taka mutacja
+	ShowSeconds = 4.5,
+}
+
+-- Znajomi na tym samym serwerze: +10% kasy za każdego (maks. 3).
+Config.Friends = {
+	CashPerFriend = 0.1,
+	MaxFriends = 3,
+}
+
+-- Kody (wpisywane w Ustawieniach). Klucz = kod WIELKIMI literami.
+-- Cash = sekundy zarobku (min. MinCash), Shards = odłamki, LuckMinutes = darmowe Luck x2.
+-- Expires = os.time, po którym kod przestaje działać (0 = bez końca).
+Config.Codes =
+	{
+		RELEASE = { Shards = 25, LuckMinutes = 15, Expires = 0 },
+		PLANET = { CashSeconds = 600, MinCash = 500, Expires = 0 },
+	} :: { [string]: { Shards: number?, LuckMinutes: number?, CashSeconds: number?, MinCash: number?, Expires: number } }
+
 -- Wydajność: na słabych urządzeniach (ustawienie "Effects: Low") mniej cząsteczek.
 Config.Quality = {
 	LowConfettiMult = 0.3,

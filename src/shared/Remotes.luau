@@ -24,6 +24,7 @@ local RELIABLE = {
 	"EquipCosmetic",
 	"TutorialDone",
 	"SaveSettings",
+	"RedeemCode",
 	-- serwer -> klient
 	"PullEnded",
 	"OrbCracked",
@@ -32,6 +33,7 @@ local RELIABLE = {
 	"DataChanged",
 	"OfflineEarnings",
 	"DailyClaimed",
+	"BigPull",
 }
 
 -- częste pakiety, które mogą zginąć (nowszy i tak zaraz przyjdzie)

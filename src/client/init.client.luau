@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local Toast = require(script.UI.Toast)
+local Announcement = require(script.UI.Announcement)
 local SkyController = require(script.Controllers.SkyController)
 local CameraController = require(script.Controllers.CameraController)
 local PullController = require(script.Controllers.PullController)
@@ -29,6 +30,7 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
 
 Toast.init(gui)
+Announcement.init(gui)
 SkyController.init()
 CameraController.init()
 PullController.init(gui)

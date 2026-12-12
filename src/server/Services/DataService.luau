@@ -41,6 +41,7 @@ export type Profile = {
 	ExtraStandsGiven: boolean,
 	Settings: { [string]: any },
 	TutorialDone: boolean,
+	RedeemedCodes: { [string]: boolean },
 }
 
 local TEMPLATE: Profile = {
@@ -71,6 +72,7 @@ local TEMPLATE: Profile = {
 	ExtraStandsGiven = false,
 	Settings = {},
 	TutorialDone = false,
+	RedeemedCodes = {},
 }
 
 local DataService = {}

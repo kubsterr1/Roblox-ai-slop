@@ -22,6 +22,7 @@ local ShopService = require(script.Parent.ShopService)
 local RevealService = require(script.Parent.RevealService)
 local PullService = require(script.Parent.PullService)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
+local Funnel = require(script.Parent.Parent.Util.Funnel)
 
 local ProgressService = {}
 
@@ -291,6 +292,7 @@ local function onRebirth(player: Player)
 	end
 	notify(player, string.format(Strings.RebirthDone, profile.Rebirths), "Mythic")
 	Remotes.event("Notify"):FireAllClients(string.format(Strings.RebirthAnnounce, player.DisplayName))
+	Funnel.step(player, "FirstRebirth")
 	checkGravity(player, profile)
 end
 
