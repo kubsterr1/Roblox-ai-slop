@@ -44,13 +44,17 @@ function SettingsPanel.init(gui: ScreenGui, apply: (Settings) -> ())
 	panel = Panel.new(gui, "SettingsPanel", Strings.Settings, Theme.Colors.Blue, Vector2.new(0.42, 0.5))
 	for i, row in ROWS do
 		local y = 0.06 + (i - 1) * 0.3
-		Theme.label({
+		local rowLabel = Theme.label({
 			Position = UDim2.fromScale(0.04, y),
 			Size = UDim2.fromScale(0.6, 0.2),
 			Text = row.Text,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = panel.Body,
 		})
+		-- jednakowa wielkość napisów w każdym wierszu
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = 24
+		cap.Parent = rowLabel
 		local b, label = Panel.button(panel.Body, Strings.On, Theme.Colors.GreenDark, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(0.96, y - 0.02),

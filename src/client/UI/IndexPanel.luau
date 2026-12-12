@@ -77,7 +77,12 @@ local function card(parent: Instance, id: string, found: { [string]: boolean }?,
 	end
 end
 
+local GAP = 6
+
 local function section(name: string, members: { string }, order: number)
+	-- szerokość listy minus marginesy sekcji, pasek przewijania i odstępy: 4 karty w rzędzie
+	local inner = list.AbsoluteSize.X - 4 - 12 - 16 - 10
+	local cellW = math.max(40, math.floor((inner - GAP * 3) / 4))
 	local index = if data then data.Index else {}
 	local lit = data ~= nil and data.Constellations ~= nil and (data.Constellations :: any)[name] == true
 	local color = Config.Constellations.Colors[name] or Config.RarityColors.Secret
@@ -136,11 +141,10 @@ local function section(name: string, members: { string }, order: number)
 		Parent = sec,
 	}, {
 		Theme.new("UIGridLayout", {
-			CellSize = UDim2.fromScale(0.235, 0),
-			CellPadding = UDim2.new(0.02, 0, 0, 8),
+			-- piksele, bo procentowa wysokość w ramce z AutomaticSize spada do 0
+			CellSize = UDim2.fromOffset(cellW, math.floor(cellW / 0.8)),
+			CellPadding = UDim2.fromOffset(GAP, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder,
-		}, {
-			Theme.new("UIAspectRatioConstraint", { AspectRatio = 0.8 }),
 		}),
 	})
 	for i, id in members do
@@ -171,15 +175,6 @@ end
 
 function IndexPanel.init(gui: ScreenGui)
 	panel = Panel.new(gui, "IndexPanel", Strings.IndexTitle, Theme.Colors.Yellow)
-	countLabel = Theme.label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(0.86, 0.035),
-		Size = UDim2.fromScale(0.3, 0.06),
-		Text = "",
-		TextColor3 = Theme.Colors.Green,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = panel.Root,
-	})
 	list = Theme.new("ScrollingFrame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
@@ -191,6 +186,14 @@ function IndexPanel.init(gui: ScreenGui)
 	}, {
 		Theme.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 		Theme.new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) }),
+	})
+	countLabel = Theme.label({
+		Name = "Count",
+		Size = UDim2.new(1, -12, 0, 26),
+		Text = "",
+		TextColor3 = Theme.Colors.Green,
+		LayoutOrder = 0,
+		Parent = list,
 	})
 	panel.OnOpen = rebuild
 	panel.OnClose = function()

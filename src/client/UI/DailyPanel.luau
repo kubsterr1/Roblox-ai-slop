@@ -188,10 +188,16 @@ function DailyPanel.setData(snapshot: Types.DataSnapshot)
 	if panel.IsOpen then
 		refresh()
 	end
-	-- przy wejściu: sama się otwiera, jeśli czeka skrzynka
+	-- przy wejściu: sama się otwiera, jeśli czeka skrzynka,
+	-- ale nowy gracz najpierw przechodzi samouczek (kropka na przycisku i tak świeci)
 	if first and info().CanClaim then
-		task.delay(4, function()
-			if info().CanClaim then
+		task.spawn(function()
+			task.wait(4)
+			while not player:GetAttribute("TutorialDone") do
+				player:GetAttributeChangedSignal("TutorialDone"):Wait()
+				task.wait(2)
+			end
+			if info().CanClaim and not panel.IsOpen then
 				Panel.open(panel)
 			end
 		end)

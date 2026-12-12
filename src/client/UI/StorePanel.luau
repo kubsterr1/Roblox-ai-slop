@@ -96,9 +96,8 @@ local function card(info: CardInfo)
 	-- ikonka: kolorowy klejnot z kodu
 	local gem = Theme.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.07, 0.5),
-		Size = UDim2.fromScale(0.5, 0.5),
-		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		Position = UDim2.new(0, 34, 0.5, 0),
+		Size = UDim2.fromOffset(34, 34),
 		Rotation = 45,
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = c,
@@ -109,15 +108,15 @@ local function card(info: CardInfo)
 	})
 	gem.ZIndex = 2
 	Theme.label({
-		Position = UDim2.fromScale(0.14, 0.08),
-		Size = UDim2.fromScale(0.5, 0.4),
+		Position = UDim2.new(0, 68, 0.08, 0),
+		Size = UDim2.new(0.6, -68, 0.4, 0),
 		Text = if names then names.Name else info.Key,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = c,
 	})
 	Theme.label({
-		Position = UDim2.fromScale(0.14, 0.52),
-		Size = UDim2.fromScale(0.55, 0.32),
+		Position = UDim2.new(0, 68, 0.5, 0),
+		Size = UDim2.new(0.6, -68, 0.4, 0),
 		Text = info.Desc,
 		TextColor3 = Color3.fromRGB(215, 205, 245),
 		TextXAlignment = Enum.TextXAlignment.Left,
