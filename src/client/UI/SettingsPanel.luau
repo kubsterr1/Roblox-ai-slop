@@ -21,7 +21,7 @@ local current: Settings = {
 	-- domyślnie słabsze efekty na samym dotyku (telefony), pełne na komputerze
 	LowFx = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled,
 }
-local applyFn: (Settings) -> () = function() end
+local applyFn: (Settings) -> () = function(_: Settings) end
 local buttons: { [string]: { Button: TextButton, Label: TextLabel } } = {}
 local loaded = false
 

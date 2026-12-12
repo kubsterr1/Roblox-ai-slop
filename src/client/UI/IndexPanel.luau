@@ -129,14 +129,14 @@ local function section(name: string, members: { string }, order: number)
 		})
 	end
 	local grid = Theme.new("Frame", {
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		LayoutOrder = 2,
 		Parent = sec,
 	}, {
 		Theme.new("UIGridLayout", {
-			CellSize = UDim2.new(0.235, 0, 0, 0),
+			CellSize = UDim2.fromScale(0.235, 0),
 			CellPadding = UDim2.new(0.02, 0, 0, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}, {
