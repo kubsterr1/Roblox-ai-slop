@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Strings = require(ReplicatedStorage.Shared.Strings)
@@ -189,6 +190,21 @@ function Hud.init(gui: ScreenGui, onCreatures: () -> (), onShop: () -> ())
 		Parent = shop,
 	})
 	shop.Activated:Connect(onShop)
+
+	-- Na telefonie prawy dolny róg zajmuje przycisk skoku Robloxa: stawiamy oba przyciski
+	-- obok niego (na lewo), większe, żeby łatwo było w nie trafić palcem.
+	if UserInputService.TouchEnabled then
+		local function place()
+			local size = math.max(54, math.floor(gui.AbsoluteSize.Y * 0.09))
+			for i, b in { button, shop } do
+				b.SizeConstraint = Enum.SizeConstraint.RelativeXY
+				b.Size = UDim2.fromOffset(size, size)
+				b.Position = UDim2.new(1, -112 - (i - 1) * (size + 10), 1, -14)
+			end
+		end
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+		place()
+	end
 
 	-- siła z paskiem postępu treningu (pod zarobkiem)
 	local strength = Theme.new("Frame", {
