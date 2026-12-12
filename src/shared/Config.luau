@@ -399,10 +399,11 @@ Config.Products = {
 export type PassDef = { Key: string, Id: number, Price: number, Order: number }
 
 Config.Passes = {
-	AutoCollect = { Key = "AutoCollect", Id = 2121728563, Price = 99, Order = 1 },
-	ExtraStands = { Key = "ExtraStands", Id = 2121842536, Price = 199, Order = 2 },
-	SuperGlove = { Key = "SuperGlove", Id = 2120954575, Price = 199, Order = 3 },
-	VIP = { Key = "VIP", Id = 2121320545, Price = 399, Order = 4 },
+	DoubleCash = { Key = "DoubleCash", Id = 2122388602, Price = 199, Order = 1 },
+	AutoCollect = { Key = "AutoCollect", Id = 2121728563, Price = 99, Order = 2 },
+	ExtraStands = { Key = "ExtraStands", Id = 2121842536, Price = 199, Order = 3 },
+	SuperGlove = { Key = "SuperGlove", Id = 2120954575, Price = 199, Order = 4 },
+	VIP = { Key = "VIP", Id = 2121320545, Price = 199, Order = 5 },
 } :: { [string]: PassDef }
 
 Config.Boosts = {
@@ -415,6 +416,7 @@ Config.Boosts = {
 	ExtraStands = 4,
 	SuperGloveSpeed = 1.5, -- +50% szybkości przyciągania (nie w pojedynkach)
 	SuperGloveRange = 1.5, -- +50% zapasu zasięgu
+	DoubleCash = 2, -- przepustka x2 Cash (mnoży się z VIP i rebirthami)
 	VipCash = 1.25,
 }
 
@@ -484,6 +486,35 @@ Config.Codes =
 		RELEASE = { Shards = 25, LuckMinutes = 15, Expires = 0 },
 		PLANET = { CashSeconds = 600, MinCash = 500, Expires = 0 },
 	} :: { [string]: { Shards: number?, LuckMinutes: number?, CashSeconds: number?, MinCash: number?, Expires: number } }
+
+-- Prezenty za czas gry (co sesję od nowa): odbierasz po kolei, kropka na przycisku pokazuje gotowy.
+-- Cash = sekundy zarobku (min. MinCash), Creature = rzadkość stworka.
+export type GiftDef = {
+	Minutes: number,
+	CashSeconds: number?,
+	MinCash: number?,
+	Shards: number?,
+	LuckMinutes: number?,
+	Creature: string?,
+}
+
+Config.Playtime = {
+	Rewards = {
+		{ Minutes = 2, CashSeconds = 120, MinCash = 150 },
+		{ Minutes = 5, Shards = 10 },
+		{ Minutes = 10, LuckMinutes = 5 },
+		{ Minutes = 15, Creature = "Rare" },
+		{ Minutes = 25, CashSeconds = 900, MinCash = 2000, Shards = 20 },
+		{ Minutes = 40, Creature = "Epic" },
+	} :: { GiftDef },
+}
+
+-- Mała karta z paczką startową (raz po samouczku, max MaxShows razy na gracza). Łatwo ją zamknąć.
+Config.StarterOffer = {
+	DelaySeconds = 150, -- po tylu sekundach od końca samouczka
+	MaxShows = 2,
+	ShowSeconds = 25,
+}
 
 -- Wydajność: na słabych urządzeniach (ustawienie "Effects: Low") mniej cząsteczek.
 Config.Quality = {

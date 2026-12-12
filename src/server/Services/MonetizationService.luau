@@ -271,6 +271,24 @@ local function buildVipCushion()
 	end)
 end
 
+-- Paczka startowa: mała karta po samouczku (patrz StarterOffer na kliencie), max kilka razy na gracza.
+local function scheduleStarterOffer(player: Player, profile: DataService.Profile)
+	local O = Config.StarterOffer
+	if profile.StarterPackBought or profile.StarterOffersShown >= O.MaxShows then
+		return
+	end
+	task.spawn(function()
+		while player.Parent and not profile.TutorialDone do
+			task.wait(2)
+		end
+		task.wait(O.DelaySeconds)
+		if player.Parent and not profile.StarterPackBought then
+			profile.StarterOffersShown += 1
+			player:SetAttribute("StarterOffer", true)
+		end
+	end)
+end
+
 function MonetizationService.start()
 	MarketplaceService.ProcessReceipt = processReceipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
@@ -287,6 +305,9 @@ function MonetizationService.start()
 		local profile = DataService.get(player)
 		return if profile and profile.LuckUntil > os.time() then B.LuckMult else 1
 	end)
+	BonusService.addCashProvider("DoubleCash", function(player)
+		return if MonetizationService.hasPass(player, "DoubleCash") then B.DoubleCash else 1
+	end)
 	BonusService.addCashProvider("VIP", function(player)
 		return if MonetizationService.hasPass(player, "VIP") then B.VipCash else 1
 	end)
@@ -301,8 +322,9 @@ function MonetizationService.start()
 	for _, p in Players:GetPlayers() do
 		onAdded(p)
 	end
-	DataService.onLoaded(function(player)
+	DataService.onLoaded(function(player, profile)
 		checkPasses(player)
+		scheduleStarterOffer(player, profile)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:remove(player)

@@ -25,6 +25,7 @@ local RELIABLE = {
 	"TutorialDone",
 	"SaveSettings",
 	"RedeemCode",
+	"ClaimPlaytime",
 	-- serwer -> klient
 	"PullEnded",
 	"OrbCracked",

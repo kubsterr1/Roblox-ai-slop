@@ -11,6 +11,8 @@ local Hud = require(script.Parent.Parent.UI.Hud)
 local EventBanner = require(script.Parent.Parent.UI.EventBanner)
 local IndexPanel = require(script.Parent.Parent.UI.IndexPanel)
 local DailyPanel = require(script.Parent.Parent.UI.DailyPanel)
+local PlaytimePanel = require(script.Parent.Parent.UI.PlaytimePanel)
+local StarterOffer = require(script.Parent.Parent.UI.StarterOffer)
 local RebirthPanel = require(script.Parent.Parent.UI.RebirthPanel)
 local StorePanel = require(script.Parent.Parent.UI.StorePanel)
 local OddsPanel = require(script.Parent.Parent.UI.OddsPanel)
@@ -58,6 +60,40 @@ local function chestIcon(f: Frame)
 		BorderSizePixel = 0,
 		Parent = box,
 	})
+end
+
+local function giftIcon(f: Frame)
+	local box = Theme.new("Frame", {
+		Position = UDim2.fromScale(0.05, 0.35),
+		Size = UDim2.fromScale(0.9, 0.62),
+		BackgroundColor3 = Theme.Colors.Pink,
+		Parent = f,
+	}, { Theme.corner(0.18), Theme.stroke(1.5, Color3.fromRGB(90, 20, 70)) })
+	Theme.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromScale(0.2, 1),
+		BackgroundColor3 = Theme.Colors.Yellow,
+		BorderSizePixel = 0,
+		Parent = box,
+	})
+	Theme.new("Frame", {
+		Position = UDim2.fromScale(0, 0.12),
+		Size = UDim2.fromScale(1, 0.14),
+		BackgroundColor3 = Color3.fromRGB(255, 170, 225),
+		BorderSizePixel = 0,
+		Parent = f,
+	})
+	for i = 0, 1 do
+		Theme.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.34 + i * 0.32, 0.22),
+			Size = UDim2.fromScale(0.3, 0.26),
+			Rotation = if i == 0 then -25 else 25,
+			BackgroundColor3 = Theme.Colors.Yellow,
+			Parent = f,
+		}, { Theme.corner(0.5) })
+	end
 end
 
 local function supernovaIcon(f: Frame)
@@ -171,6 +207,8 @@ function ProgressController.init(gui: ScreenGui)
 	EventBanner.init(gui)
 	IndexPanel.init(gui)
 	DailyPanel.init(gui)
+	PlaytimePanel.init(gui)
+	StarterOffer.init(gui)
 	RebirthPanel.init(gui)
 	DataController.onChanged(IndexPanel.setData)
 	DataController.onChanged(DailyPanel.setData)
@@ -189,15 +227,24 @@ function ProgressController.init(gui: ScreenGui)
 		DailyPanel.toggle
 	)
 	DailyPanel.onAvailable(dailyDot)
+	local giftDot = Hud.sideButton(
+		Strings.Gifts,
+		Color3.fromRGB(255, 120, 210),
+		Color3.fromRGB(150, 60, 190),
+		3,
+		giftIcon,
+		PlaytimePanel.toggle
+	)
+	PlaytimePanel.onAvailable(giftDot)
 	Hud.sideButton(
 		Strings.Rebirth,
 		Color3.fromRGB(255, 110, 200),
 		Theme.Colors.PanelLight,
-		3,
+		4,
 		supernovaIcon,
 		RebirthPanel.toggle
 	)
-	Hud.sideButton(Strings.Odds, Theme.Colors.Blue, Theme.Colors.PanelLight, 4, oddsIcon, OddsPanel.toggle)
+	Hud.sideButton(Strings.Odds, Theme.Colors.Blue, Theme.Colors.PanelLight, 5, oddsIcon, OddsPanel.toggle)
 
 	-- dźwięk i ustawienia
 	SoundController.init()
@@ -213,7 +260,7 @@ function ProgressController.init(gui: ScreenGui)
 		Strings.Settings,
 		Color3.fromRGB(150, 160, 190),
 		Theme.Colors.PanelLight,
-		5,
+		6,
 		gearIcon,
 		SettingsPanel.toggle
 	)
