@@ -371,7 +371,7 @@ Config.Leaderboard = {
 }
 
 -- Monetyzacja (kamień 6) ------------------------------------------------------------
--- Id = 0: produkt jeszcze nie założony w Creator Hub (Kuba wpisze tu prawdziwe ID).
+-- Id: numer produktu / przepustki z Creator Hub (założone 12.12.2026). Id = 0 = jeszcze nie założony.
 -- Price = cena w Robux pokazywana, dopóki Roblox nie poda prawdziwej (tylko do testów).
 -- Random = true: wpływa na losowanie (ukrywany, gdy PolicyService zabrania płatnych losowań).
 export type ProductDef = {
@@ -384,25 +384,25 @@ export type ProductDef = {
 }
 
 Config.Products = {
-	Luck2x = { Key = "Luck2x", Id = 0, Price = 49, Kind = "Boost", Random = true, Order = 1 },
-	PlanetRain = { Key = "PlanetRain", Id = 0, Price = 149, Kind = "Boost", Random = true, Order = 2 },
-	StarterPack = { Key = "StarterPack", Id = 0, Price = 49, Kind = "Pack", Order = 3 },
-	SkinCandy = { Key = "SkinCandy", Id = 0, Price = 25, Kind = "Skin", Order = 10 },
-	SkinFrost = { Key = "SkinFrost", Id = 0, Price = 49, Kind = "Skin", Order = 11 },
-	SkinGalaxy = { Key = "SkinGalaxy", Id = 0, Price = 99, Kind = "Skin", Order = 12 },
-	SkinDragon = { Key = "SkinDragon", Id = 0, Price = 149, Kind = "Skin", Order = 13 },
-	OrbHearts = { Key = "OrbHearts", Id = 0, Price = 25, Kind = "OrbFx", Order = 20 },
-	OrbFireworks = { Key = "OrbFireworks", Id = 0, Price = 49, Kind = "OrbFx", Order = 21 },
-	OrbRainbow = { Key = "OrbRainbow", Id = 0, Price = 99, Kind = "OrbFx", Order = 22 },
+	Luck2x = { Key = "Luck2x", Id = 3743524760, Price = 49, Kind = "Boost", Random = true, Order = 1 },
+	PlanetRain = { Key = "PlanetRain", Id = 3743524857, Price = 149, Kind = "Boost", Random = true, Order = 2 },
+	StarterPack = { Key = "StarterPack", Id = 3743524871, Price = 49, Kind = "Pack", Order = 3 },
+	SkinCandy = { Key = "SkinCandy", Id = 3743524881, Price = 25, Kind = "Skin", Order = 10 },
+	SkinFrost = { Key = "SkinFrost", Id = 3743524978, Price = 49, Kind = "Skin", Order = 11 },
+	SkinGalaxy = { Key = "SkinGalaxy", Id = 3743524993, Price = 99, Kind = "Skin", Order = 12 },
+	SkinDragon = { Key = "SkinDragon", Id = 3743525008, Price = 149, Kind = "Skin", Order = 13 },
+	OrbHearts = { Key = "OrbHearts", Id = 3743525122, Price = 25, Kind = "OrbFx", Order = 20 },
+	OrbFireworks = { Key = "OrbFireworks", Id = 3743525136, Price = 49, Kind = "OrbFx", Order = 21 },
+	OrbRainbow = { Key = "OrbRainbow", Id = 3743525146, Price = 99, Kind = "OrbFx", Order = 22 },
 } :: { [string]: ProductDef }
 
 export type PassDef = { Key: string, Id: number, Price: number, Order: number }
 
 Config.Passes = {
-	AutoCollect = { Key = "AutoCollect", Id = 0, Price = 99, Order = 1 },
-	ExtraStands = { Key = "ExtraStands", Id = 0, Price = 199, Order = 2 },
-	SuperGlove = { Key = "SuperGlove", Id = 0, Price = 199, Order = 3 },
-	VIP = { Key = "VIP", Id = 0, Price = 399, Order = 4 },
+	AutoCollect = { Key = "AutoCollect", Id = 2121728563, Price = 99, Order = 1 },
+	ExtraStands = { Key = "ExtraStands", Id = 2121842536, Price = 199, Order = 2 },
+	SuperGlove = { Key = "SuperGlove", Id = 2120954575, Price = 199, Order = 3 },
+	VIP = { Key = "VIP", Id = 2121320545, Price = 399, Order = 4 },
 } :: { [string]: PassDef }
 
 Config.Boosts = {
